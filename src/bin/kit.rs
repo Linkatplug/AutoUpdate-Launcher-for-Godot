@@ -39,6 +39,7 @@ enum Vue {
     Jeu,
     Look,
     Qui,
+    Ou,
     Cle,
     Envoi,
     EnLigne,
@@ -69,6 +70,8 @@ enum Msg {
     Icone(Res<Vec<u8>>),
     Fond(Res<Vec<u8>>),
     Depot(Res<String>),
+    /// Can everyone see the game's own repository?
+    DepotJeu(String, Res<Option<String>>),
     Cle(Res<()>),
     Publie(Box<Res<Projet>>),
     Sauvegarde(Res<()>),
@@ -127,6 +130,10 @@ struct Kit {
     logo: egui::TextureHandle,
     dessins: egui::TextureHandle,
     depot: String,
+    /// The game's own repository, and whether players could download from it
+    depot_jeu: Option<(String, Option<bool>)>,
+    /// Versions go to the game's repository (true) or to a separate one (false)
+    avec_jeu: Option<bool>,
     cle_bonne: bool,
     version: String,
     notes: String,
@@ -160,7 +167,7 @@ impl Kit {
         let projets = Projet::tous(&base);
         let mut s = Self {
             fond: t("fond", JEU), icone: t("icone", JEU), logo: t("logo", LOGO), dessins: t("icones", ICONES), base, projets, p: Projet::nouveau(), vue: Vue::Jeu, analyse: None, outils: Default::default(), cherche: false,
-            occupe: false, erreur: None, info: None, aide: false, couleurs: vec![], bande: [20, 22, 32], depot: String::new(), cle_bonne: false, version: String::new(), notes: String::new(), envoi: None,
+            occupe: false, erreur: None, info: None, aide: false, couleurs: vec![], bande: [20, 22, 32], depot: String::new(), depot_jeu: None, avec_jeu: None, cle_bonne: false, version: String::new(), notes: String::new(), envoi: None,
             essai_auto: (Instant::now(), None), attend_export: false, sur: None, remettre: None, copie: None, tx, rx, ctx,
             #[cfg(debug_assertions)]
             robot: robot::Robot::lire(),
@@ -199,10 +206,20 @@ impl Kit {
 
     fn aller(&mut self, v: Vue) {
         (self.vue, self.erreur, self.info, self.aide, self.sur, self.remettre) = (v, None, None, false, None, None);
-        if v == Vue::Qui && self.depot.is_empty() {
-            if let Some(d) = depot_git(&self.p.dossier) {
-                self.info = Some(dit!("J'ai trouvé le dépôt de ton jeu. Tu peux le garder : ton code ne change pas, le kit y ajoute seulement tes versions.", "I found your game's repository. You can keep it: your code does not change, the kit only adds your versions."));
-                self.depot = d;
+        if v == Vue::Ou {
+            let d = depot_git(&self.p.dossier);
+            if d.as_ref() != self.depot_jeu.as_ref().map(|j| &j.0) {
+                self.avec_jeu = None;
+            }
+            if self.p.depot == self.depot && !self.depot.is_empty() {
+                self.avec_jeu = Some(d.as_ref().is_some_and(|d| d.eq_ignore_ascii_case(&self.depot)));
+            }
+            self.depot_jeu = d.clone().map(|d| (d, None));
+            if let Some(d) = d {
+                self.fil(move || {
+                    let r = GitHub::visible(&d);
+                    Some(Msg::DepotJeu(d, r))
+                });
             }
         }
     }
@@ -365,6 +382,15 @@ impl Kit {
                             self.aller(Vue::Cle);
                         }
                         Err(e) => self.erreur = Some(e),
+                    }
+                }
+                Msg::DepotJeu(d, r) => {
+                    // without an answer, both choices stay open: "Continue" checks again
+                    if let (Ok(v), Some(j)) = (r, self.depot_jeu.as_mut().filter(|j| j.0 == d)) {
+                        j.1 = Some(v.is_some());
+                        if v.is_none() {
+                            self.avec_jeu = Some(false);
+                        }
                     }
                 }
                 Msg::Cle(r) => {
@@ -545,6 +571,33 @@ fn champ(ui: &mut Ui, v: &mut String, c: Champ) -> egui::Response {
 
 fn boite(x: f32, y: f32, l: f32, h: f32) -> Rect {
     Rect::from_min_size(pos2(x, y), vec2(l, h))
+}
+
+/// Two big choices side by side: title, sentence, detail, possible. Returns the one clicked.
+fn cartes(ui: &mut Ui, y: f32, choisie: Option<usize>, l: [(String, String, String, bool); 2]) -> Option<usize> {
+    let large = (L - 16.0) / 2.0;
+    let mut clic = None;
+    for (i, (t, d, g, possible)) in l.iter().enumerate() {
+        let r = boite(X + i as f32 * (large + 16.0), y, large, 132.0);
+        let ici = choisie == Some(i);
+        let e = ui.interact(r, ui.scope_id().with(("carte", i)), if *possible { Sense::click() } else { Sense::hover() });
+        e.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, *possible, ici, t));
+        ui.painter().rect(r, 14, if *possible { Color32::WHITE } else { PAPIER }, Stroke::new(2.0, if ici { ORANGE } else if *possible { CARTE } else { FILET }), StrokeKind::Inside);
+        if ici || e.has_focus() {
+            ui.painter().rect_stroke(r.expand(4.0), 18, Stroke::new(4.0, ORANGE.gamma_multiply(0.25)), StrokeKind::Inside);
+        }
+        let encre = if *possible { ENCRE } else { DOUX };
+        let q = bloc(ui, r.min.x + 20.0, y + 15.0, large - 36.0, t, police(22.0, "titre"), encre);
+        para(ui, r.min.x + 20.0, q + 2.0, large - 34.0, d, 16.0, DOUX);
+        ui.painter().text(pos2(r.min.x + 20.0, r.max.y - 22.0), Align2::LEFT_CENTER, g, police(15.0, "fort"), encre);
+        if e.hovered() && *possible {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+        }
+        if e.clicked() {
+            clic = Some(i);
+        }
+    }
+    clic
 }
 
 fn il_y_a(t: u64) -> String {
@@ -905,29 +958,13 @@ impl Kit {
         self.tapis(ui, &dit!("Aperçu en direct", "Live preview"));
         self.apercu(ui, "", "0.1.0", false);
         self.grappe(ui, if self.p.pret { 6 } else { 3 });
-        let mut y = self.entete(ui, 3, &dit!("Qui peut jouer ?", "Who can play?"), &dit!("Tes versions sont rangées sur GitHub, gratuitement. Seul le jeu exporté part en ligne, jamais ton projet Godot.", "Your versions are stored on GitHub, for free. Only the exported game goes online, never your Godot project.")) + 20.0;
+        let mut y = self.entete(ui, 3, &dit!("Qui peut jouer ?", "Who can play?"), &dit!("Tu pourras changer d'avis plus tard, dans les réglages.", "You can change your mind later, in the settings.")) + 20.0;
         let l = (L - 16.0) / 2.0;
-        for (i, (t, d, g)) in [
-            (dit!("Tout le monde", "Everyone"), dit!("Il suffit d'avoir ton launcher.", "Having your launcher is enough."), dit!("Aucun code", "No code")),
-            (dit!("Seulement mes potes", "Only my friends"), dit!("Le jeu est verrouillé, il faut un code.", "The game is locked, players need a code."), dit!("Un code à leur donner", "One code to give them")),
-        ].iter().enumerate() {
-            let r = boite(X + i as f32 * (l + 16.0), y, l, 132.0);
-            let choisi = self.p.potes == (i == 1);
-            let e = ui.interact(r, ui.scope_id().with(("qui", i)), Sense::click());
-            e.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, true, choisi, t));
-            ui.painter().rect(r, 14, Color32::WHITE, Stroke::new(2.0, if choisi { ORANGE } else { CARTE }), StrokeKind::Inside);
-            if choisi || e.has_focus() {
-                ui.painter().rect_stroke(r.expand(4.0), 18, Stroke::new(4.0, ORANGE.gamma_multiply(0.25)), StrokeKind::Inside);
-            }
-            let q = bloc(ui, r.min.x + 20.0, y + 15.0, l - 40.0, t, police(22.0, "titre"), ENCRE);
-            para(ui, r.min.x + 20.0, q + 2.0, l - 34.0, d, 16.0, DOUX);
-            ui.painter().text(pos2(r.min.x + 20.0, r.max.y - 25.0), Align2::LEFT_CENTER, g, police(15.0, "fort"), ENCRE);
-            if e.hovered() {
-                ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
-            }
-            if e.clicked() {
-                self.p.potes = i == 1;
-            }
+        if let Some(i) = cartes(ui, y, Some(self.p.potes as usize), [
+            (dit!("Tout le monde", "Everyone"), dit!("Il suffit d'avoir ton launcher.", "Having your launcher is enough."), dit!("Aucun code", "No code"), true),
+            (dit!("Seulement mes potes", "Only my friends"), dit!("Le jeu est verrouillé, il faut un code.", "The game is locked, players need a code."), dit!("Un code à leur donner", "One code to give them"), true),
+        ]) {
+            self.p.potes = i == 1;
         }
         y += 146.0;
         y = bulle(ui, y, &if self.p.potes {
@@ -945,27 +982,71 @@ impl Kit {
             }
             return;
         }
-        ui.painter().text(pos2(X, y), Align2::LEFT_TOP, dit!("Où ranger les versions ?", "Where should versions go?"), police(17.0, "fort"), ENCRE);
-        let lq = ui.painter().layout_no_wrap(dit!("Où ranger les versions ?", "Where should versions go?"), police(17.0, "fort"), ENCRE).size().x;
-        question(ui, pos2(X + lq + 20.0, y + 11.0), 11.0, &mut self.aide);
-        y += 30.0;
-        let entree = champ(ui, &mut self.depot, Champ { r: boite(X, y, L - 206.0, 52.0), indice: &dit!("Colle l'adresse du dépôt", "Paste the repository address"), max: 160, secret: false, lignes: false });
-        let nom = simplifier(&self.p.nom) + "-game";
-        if bouton(ui, boite(X + L - 194.0, y, 194.0, 52.0), &dit!("Créer sur GitHub", "Create on GitHub"), 17.0, Genre::Contour, true, &plein()) {
-            ouvrir_adresse(&page_nouveau_depot(&nom, self.p.nom.trim()));
-            self.aide = true;
-        }
-        y += 64.0;
-        // one thing at a time: the help takes the place of the message
-        if !self.aide || self.erreur.is_some() {
-            self.messages(ui, y);
-        } else {
-            bulle(ui, y, &dit!("Un dépôt, c'est un dossier sur GitHub. Clique sur **Créer sur GitHub**, laisse tout comme c'est, valide en bas de la page, puis copie l'adresse de la page ici. **Ton jeu a déjà un dépôt public ?** Colle son adresse.", "A repository is a folder on GitHub. Click **Create on GitHub**, leave everything as it is, confirm at the bottom of the page, then copy the page address here. **Does your game already have a public repository?** Paste its address."), X + lq + 20.0);
-        }
+        self.messages(ui, y);
         self.retour(ui, Vue::Look);
-        let d = lire_depot(&self.depot);
-        let valide = entree.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-        if self.suite(ui, &if self.occupe { dit!("Je vérifie", "Checking") } else { dit!("Continuer", "Continue") }, d.is_some() && !self.occupe) || (valide && d.is_some() && !self.occupe) {
+        if self.suite(ui, &dit!("Continuer", "Continue"), true) {
+            self.garder();
+            self.aller(Vue::Ou);
+        }
+    }
+
+    /// Where the versions go: the game's own repository, or a separate one that leaves it alone.
+    fn vue_ou(&mut self, ui: &mut Ui) {
+        self.tapis(ui, &dit!("Aperçu en direct", "Live preview"));
+        self.apercu(ui, "", "0.1.0", false);
+        self.grappe(ui, 3);
+        let mut y = self.entete(ui, 3, &dit!("Où ranger tes versions ?", "Where should versions go?"), &dit!("Tes versions sont rangées sur GitHub, gratuitement. Seul le jeu exporté part en ligne, jamais ton projet Godot.", "Your versions are stored on GitHub, for free. Only the exported game goes online, never your Godot project.")) + 20.0;
+        let jeu = self.depot_jeu.clone();
+        if let Some((d, public)) = &jeu {
+            let prive = *public == Some(false);
+            let l = (L - 16.0) / 2.0;
+            if let Some(i) = cartes(ui, y, self.avec_jeu.map(|a| !a as usize), [
+                (dit!("Avec mon jeu", "With my game"), if prive { dit!("Impossible : ce dépôt est privé.", "Not possible: this repository is private.") } else { dit!("Dans le dépôt que tu as déjà.", "In the repository you already have.") }, couper(d, 30), !prive),
+                (dit!("Dans un dépôt à part", "In a separate repository"), dit!("Celui de ton jeu reste comme il est.", "Your game's repository stays as it is."), dit!("Un dépôt à créer", "One repository to create"), true),
+            ]) {
+                (self.avec_jeu, self.erreur) = (Some(i == 0), None);
+                if i == 1 && lire_depot(&self.depot).is_some_and(|x| x.eq_ignore_ascii_case(d)) {
+                    self.depot.clear();
+                }
+            }
+            y += 146.0;
+            y = match self.avec_jeu {
+                Some(true) => bulle(ui, y, &dit!("Le kit ajoute une entrée par version dans la partie **Releases** du dépôt, et une pour le launcher. **Il ne touche ni à ton code, ni à tes fichiers, ni à ta page d'accueil.** Si tu supprimes ces entrées, tes joueurs ne pourront plus se mettre à jour.", "The kit adds one entry per version in the **Releases** section of the repository, plus one for the launcher. **It does not touch your code, your files or your README.** If you delete these entries, your players can no longer update."), X + l * 0.5),
+                Some(false) if prive => bulle(ui, y, &dit!("Tes joueurs ne peuvent rien télécharger depuis un dépôt privé. Avec un dépôt public rien que pour les versions, **ton code reste privé**.", "Players cannot download from a private repository. With a public one just for your versions, **your code stays private**."), X + l * 1.5 + 16.0),
+                Some(false) => bulle(ui, y, &dit!("Le kit n'écrit **rien** dans le dépôt de ton jeu. Tout va dans un dépôt public séparé, rien que pour les versions.", "The kit writes **nothing** in your game's repository. Everything goes to a separate public one, just for your versions."), X + l * 1.5 + 16.0),
+                None => y,
+            } + 18.0;
+        }
+        let a_part = jeu.is_none() || self.avec_jeu == Some(false);
+        let mut entree = false;
+        if a_part {
+            let t = dit!("Le dépôt pour tes versions", "The repository for your versions");
+            etiquette_champ(ui, X, y, &t);
+            let lq = ui.painter().layout_no_wrap(t, police(17.0, "fort"), ENCRE).size().x;
+            question(ui, pos2(X + lq + 20.0, y + 11.0), 11.0, &mut self.aide);
+            y += 30.0;
+            let r = champ(ui, &mut self.depot, Champ { r: boite(X, y, L - 206.0, 52.0), indice: &dit!("Colle l'adresse du dépôt", "Paste the repository address"), max: 160, secret: false, lignes: false });
+            entree = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+            if bouton(ui, boite(X + L - 194.0, y, 194.0, 52.0), &dit!("Créer sur GitHub", "Create on GitHub"), 17.0, Genre::Contour, true, &plein()) {
+                ouvrir_adresse(&page_nouveau_depot(&(simplifier(&self.p.nom) + "-game"), self.p.nom.trim()));
+                self.aide = true;
+            }
+            y += 64.0;
+            // one thing at a time: the help takes the place of the message
+            if self.aide && self.erreur.is_none() {
+                bulle(ui, y, &dit!("Un dépôt, c'est un dossier sur GitHub. Clique sur **Créer sur GitHub**, laisse tout comme c'est, valide en bas de la page, puis copie l'adresse de la page ici.", "A repository is a folder on GitHub. Click **Create on GitHub**, leave everything as it is, confirm at the bottom of the page, then copy the page address here."), X + lq + 20.0);
+            }
+        }
+        if !a_part || !self.aide || self.erreur.is_some() {
+            self.messages(ui, y);
+        }
+        self.retour(ui, Vue::Qui);
+        let d = match (&jeu, a_part) {
+            (Some((d, _)), false) => self.avec_jeu.map(|_| d.clone()),
+            _ => lire_depot(&self.depot),
+        };
+        let actif = d.is_some() && !self.occupe;
+        if self.suite(ui, &if self.occupe { dit!("Je vérifie", "Checking") } else { dit!("Continuer", "Continue") }, actif) || (entree && actif) {
             (self.occupe, self.erreur) = (true, None);
             let d = d.unwrap();
             self.fil(move || Some(Msg::Depot(GitHub::depot_public(&d))));
@@ -1019,7 +1100,7 @@ impl Kit {
         } else {
             self.messages(ui, y);
         }
-        self.retour(ui, if self.p.pret { Vue::Reglages } else { Vue::Qui });
+        self.retour(ui, if self.p.pret { Vue::Reglages } else { Vue::Ou });
         let peut = !self.p.jeton.trim().is_empty() && !self.occupe;
         if self.suite(ui, &if self.cle_bonne { dit!("Continuer", "Continue") } else { dit!("Essayer la clé", "Try the key") }, peut) {
             if self.cle_bonne {
@@ -1439,6 +1520,7 @@ impl eframe::App for Kit {
             Vue::Jeu => self.vue_jeu(ui),
             Vue::Look => self.vue_look(ui),
             Vue::Qui => self.vue_qui(ui),
+            Vue::Ou => self.vue_ou(ui),
             Vue::Cle => self.vue_cle(ui),
             Vue::Envoi => self.vue_envoi(ui),
             Vue::EnLigne => self.vue_en_ligne(ui),
@@ -1463,7 +1545,7 @@ impl Kit {
             "backup" => { let r = self.p.sauvegarder(std::path::Path::new(v)); let _ = self.tx.send(Msg::Sauvegarde(r)); }
             "restore" => { let _ = self.tx.send(Msg::Restaure(Box::new(Projet::restaurer(std::path::Path::new(v))))); }
             "lang" => choisir_langue(v == "fr"),
-            "view" => self.aller(match v { "look" => Vue::Look, "who" => Vue::Qui, "key" => Vue::Cle, "send" => Vue::Envoi, "online" => Vue::EnLigne, "settings" => Vue::Reglages, "game" => Vue::Jeu, _ => Vue::Tableau }),
+            "view" => self.aller(match v { "look" => Vue::Look, "who" => Vue::Qui, "where" => Vue::Ou, "key" => Vue::Cle, "send" => Vue::Envoi, "online" => Vue::EnLigne, "settings" => Vue::Reglages, "game" => Vue::Jeu, _ => Vue::Tableau }),
             _ => {}
         }
     }

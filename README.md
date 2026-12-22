@@ -20,7 +20,7 @@ You get a single `.exe` with your game's name, icon and picture. It installs the
 
 1. **Game.** Drop your Godot project folder. The kit finds the name, the icon and Godot itself.
 2. **Look.** Pick a background picture and a button color. The preview is the real launcher.
-3. **GitHub.** Choose who can play, then where your builds go: a new public repository, or the one your game already has. The kit finds it on its own.
+3. **GitHub.** Choose who can play, then where your builds go: a new public repository, or the one your game already has. The kit finds it on its own, explains what each choice does, and lets you pick.
 4. **Key.** The kit opens the right GitHub page, already filled in, and shows you where to click.
 5. **Launcher.** One click exports the game, uploads it and builds your launcher. Copy the message and send it to your players.
 
@@ -48,7 +48,7 @@ The kit and the launcher open in English. Both can be switched to French.
 
 ## Security
 
-- Your GitHub key stays on your PC, locked with your Windows account. It only has access to the repository you choose, and it is never put in a launcher.
+- Your GitHub key stays on your PC, locked with your Windows account. It only has access to the repository you choose, and it is never put in a launcher. GitHub has no key limited to releases: if you use your game's own repository, the key could also change its code. The kit never does. Prefer a separate repository if that bothers you.
 - The launcher checks the signature of every version and the fingerprint of every file before installing. It refuses versions older than the one installed.
 - GitHub only provides data. The program that PLAY starts is fixed inside the launcher.
 - Nothing is collected or sent by the launcher. Diagnostics are copied to the clipboard only when the player asks.

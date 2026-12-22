@@ -119,13 +119,18 @@ impl GitHub {
         }
     }
 
-    /// The repository exists and anyone can download from it. Returns its exact name.
-    pub fn depot_public(depot: &str) -> Res<String> {
+    /// Exact name of a repository that anyone can see; nothing when it is private or missing.
+    pub fn visible(depot: &str) -> Res<Option<String>> {
         match Self::new(depot, "").appel("GET", &format!("/repos/{depot}"), None)? {
-            (200, v) => Ok(v["full_name"].as_str().unwrap_or(depot).into()),
-            (404, _) => Err(dit!("Je ne vois pas ce dépôt. S'il est privé, tes joueurs ne pourraient rien télécharger : crée un dépôt public rien que pour les versions.", "I cannot see this repository. If it is private, your players could not download anything: create a public one just for your versions.")),
+            (200, v) => Ok(Some(v["full_name"].as_str().unwrap_or(depot).into())),
+            (404, _) => Ok(None),
             (n, v) => Err(Self::erreur(n, &v)),
         }
+    }
+
+    /// The repository exists and anyone can download from it. Returns its exact name.
+    pub fn depot_public(depot: &str) -> Res<String> {
+        Self::visible(depot)?.ok_or_else(|| dit!("Je ne vois pas ce dépôt. S'il est privé, tes joueurs ne pourraient rien télécharger : crée un dépôt public rien que pour les versions.", "I cannot see this repository. If it is private, your players could not download anything: create a public one just for your versions."))
     }
 
     /// Proves that the key can write: adds the README, or a draft removed at once.

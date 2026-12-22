@@ -5,6 +5,7 @@ PORT, LOG, CUT = int(sys.argv[1]), open(sys.argv[2], "a", buffering=1), "cut" in
 ids, lock = itertools.count(1), threading.RLock()
 repos = {n: dict(readme=None, releases=[]) for n in ("Someone/lantern-game", "Someone/second-game")}
 repos["Someone/my-game"] = dict(readme=b"# My own page", releases=[])
+repos["Someone/secret-game"] = dict(readme=b"x", private=True, releases=[])
 repos["Someone/no-readme"] = dict(readme=None, code=True, releases=[])
 WRITE, READ = "github_pat_good", "github_pat_readonly"
 state = dict(cut=CUT, bytes=0)
@@ -53,7 +54,7 @@ class H(http.server.BaseHTTPRequestHandler):
         tok = (self.headers.get("Authorization") or "").replace("Bearer ", "")
         if tok and tok not in (WRITE, READ): return self.out(401, dict(message="Bad credentials"))
         real = next((k for k in repos if k.lower() == m[2].lower()), None)
-        if not real: return self.out(404, dict(message="Not Found"))
+        if not real or (repos[real].get("private") and not tok): return self.out(404, dict(message="Not Found"))
         d, rest, c = repos[real], m[3] or "", self.command
         if c != "GET" and tok != WRITE: return self.out(403, dict(message="Resource not accessible by personal access token"))
         if rest == "": return self.out(200, dict(full_name=real, private=False))
