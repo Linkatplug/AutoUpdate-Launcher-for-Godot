@@ -1,11 +1,13 @@
-First public version.
+**Download `AutoUpdate-Launcher-for-Godot.exe` and open it.** There is nothing to install. Your games, settings and GitHub key are kept if you already use the kit.
 
-**Download `AutoUpdate-Launcher-for-Godot.exe` and open it.** There is nothing to install. The kit then guides you in five steps, from your Godot folder to a launcher that updates itself.
+**New**
+- Choose where your versions go: in your game's own public repository, or in a separate one that leaves it untouched. The kit finds the repository on its own and notices when it is private.
+- "Publish whenever I export from Godot" can be switched on before your first export.
 
-- One launcher with your game's name, icon and picture, to send to your players once
-- One button to publish each update to GitHub; only what changed is sent
-- Open to everyone, or locked with an invitation code
-- English and French
+**Fixed**
+- The kit could upload the whole game again even though nothing had changed.
+- Players now see an update right away, even while GitHub still announces the previous version. Launchers you already sent get this with your next publication.
+- Clearer wording while publishing.
 
 You need Windows 10 or 11 (64-bit), a Godot 4 project with the Windows export templates installed, and a free GitHub account.
 
