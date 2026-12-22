@@ -30,6 +30,8 @@ pub struct Projet {
     pub auto: bool,
     /// Last export made from Godot that was published or seen.
     pub export_vu: (u64, u64),
+    /// Pictures already taken from the game's `launcher` folder: icon, background
+    pub images_vues: [String; 2],
     pub sauvegarde: bool,
     pub pret: bool,
     /// Locked on disk

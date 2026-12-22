@@ -109,6 +109,52 @@ fn lire_icone(dossier: &Path, i: &str) -> Option<Vec<u8>> {
     bonne(o[debut..].to_vec())
 }
 
+/// Pictures the author keeps in the game folder: `launcher/icon.png` and `launcher/background.png`.
+#[derive(Default)]
+pub struct Images {
+    pub icone: Option<Vec<u8>>,
+    pub fond: Option<Vec<u8>>,
+    /// Fingerprints of the files last taken: icon, background
+    pub vues: [String; 2],
+    pub erreur: Option<String>,
+}
+
+fn image_lanceur(dossier: &Path, nom: &str) -> Option<PathBuf> {
+    let mut l: Vec<_> = std::fs::read_dir(dossier.join("launcher")).ok()?.flatten().map(|e| e.path()).filter(|p| {
+        // Windows hides extensions, so "icon.png.png" is a common accident
+        let n = p.file_name().map_or(String::new(), |n| n.to_string_lossy().to_lowercase());
+        p.is_file() && n.split('.').next() == Some(nom) && [".png", ".jpg", ".jpeg", ".webp"].iter().any(|e| n.ends_with(e))
+    }).collect();
+    l.sort();
+    l.into_iter().next()
+}
+
+/// Reads those pictures, leaving out the ones already taken: a choice made in the kit stays
+/// until the file itself changes.
+pub fn images(dossier: &Path, vues: [String; 2]) -> Images {
+    let mut r = Images { vues, ..Default::default() };
+    let mut lire = |k: usize, nom: &str, preparer: fn(&[u8]) -> Res<Vec<u8>>| {
+        let p = image_lanceur(dossier, nom)?;
+        let lu = std::fs::read(&p).map_err(|e| e.to_string()).and_then(|o| {
+            let h = sha256(&o);
+            Ok(if h == r.vues[k] { None } else { Some((preparer(&o)?, h)) })
+        });
+        match lu {
+            Ok(n) => n.map(|(o, h)| {
+                r.vues[k] = h;
+                o
+            }),
+            Err(e) => {
+                r.erreur = Some(format!("launcher/{} : {e}", p.file_name()?.to_string_lossy()));
+                None
+            }
+        }
+    };
+    let icone = lire(0, "icon", crate::fabrique::preparer_icone);
+    let fond = lire(1, "background", crate::fabrique::preparer_fond);
+    Images { icone, fond, ..r }
+}
+
 pub fn modele(dossier: &Path) -> Option<Modele> {
     let t = std::fs::read_to_string(dossier.join("export_presets.cfg")).ok()?;
     let l: Vec<Modele> = (0..50).filter_map(|i| {
@@ -348,6 +394,29 @@ mod tests {
         std::fs::create_dir_all(d.join(".git")).unwrap();
         std::fs::write(d.join(".git/config"), "[core]\n\tbare = false\n[remote \"fork\"]\n\turl = https://github.com/Other/fork.git\n[remote \"origin\"]\n\turl = https://me:secret@github.com/Moi/mon-jeu.git\n").unwrap();
         assert_eq!(depot_git(&p).as_deref(), Some("Moi/mon-jeu"), "found from a sub-folder, without the password");
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn trouve_les_images() {
+        let d = std::env::temp_dir().join(format!("aul-images-{}", std::process::id()));
+        assert!(images(&d, Default::default()).fond.is_none(), "no launcher folder");
+        std::fs::create_dir_all(d.join("launcher")).unwrap();
+        let ecrire = |n: &str, l: u32, h: u32, c: u8| image::RgbImage::from_pixel(l, h, image::Rgb([c, 90, 54])).save(d.join("launcher").join(n)).unwrap();
+        ecrire("Icon.png.png", 512, 512, 200);
+        ecrire("background.jpg", 2400, 1350, 200);
+        std::fs::write(d.join("launcher/background.jpg.import"), "[remap]").unwrap();
+        std::fs::write(d.join("launcher/background_old.png"), "x").unwrap();
+        let i = images(&d, Default::default());
+        assert_eq!(image::load_from_memory(&i.icone.unwrap()).unwrap().width(), 256);
+        assert_eq!(image::load_from_memory(&i.fond.unwrap()).unwrap().width(), 1920);
+        assert_eq!(i.erreur, None);
+        ecrire("background.jpg", 1920, 1080, 10);
+        let j = images(&d, i.vues.clone());
+        assert!(j.icone.is_none() && j.fond.is_some(), "only the changed picture is taken again");
+        std::fs::write(d.join("launcher/background.jpg"), "not a picture").unwrap();
+        let k = images(&d, j.vues.clone());
+        assert!(k.fond.is_none() && k.erreur.unwrap().contains("background.jpg") && k.vues == j.vues);
         std::fs::remove_dir_all(d).unwrap();
     }
 }

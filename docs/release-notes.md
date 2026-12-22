@@ -1,13 +1,8 @@
 **Download `AutoUpdate-Launcher-for-Godot.exe` and open it.** There is nothing to install. Your games, settings and GitHub key are kept if you already use the kit.
 
 **New**
-- Choose where your versions go: in your game's own public repository, or in a separate one that leaves it untouched. The kit finds the repository on its own and notices when it is private.
-- "Publish whenever I export from Godot" can be switched on before your first export.
-
-**Fixed**
-- The kit could upload the whole game again even though nothing had changed.
-- Players now see an update right away, even while GitHub still announces the previous version. Launchers you already sent get this with your next publication.
-- Clearer wording while publishing.
+- The kit finds your launcher's pictures on its own. Put `icon.png` and `background.png` in a folder named `launcher`, next to `project.godot`. Replace a file later and the kit picks up the new one the next time you open it.
+- No pictures yet? The [README](https://github.com/Linkatplug/AutoUpdate-Launcher-for-Godot#icon-and-picture) gives the sizes and a prompt to copy into an AI.
 
 You need Windows 10 or 11 (64-bit), a Godot 4 project with the Windows export templates installed, and a free GitHub account.
 

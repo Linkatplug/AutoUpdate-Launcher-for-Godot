@@ -65,7 +65,9 @@ struct Outils {
 
 enum Msg {
     Dossier(PathBuf),
-    Analyse(Res<(PathBuf, Analyse)>),
+    Analyse(Res<(Images, PathBuf, Analyse)>),
+    /// Pictures of the game being opened
+    Images(String, Images),
     Outils(Outils),
     Icone(Res<Vec<u8>>),
     Fond(Res<Vec<u8>>),
@@ -239,6 +241,8 @@ impl Kit {
         self.look_change();
         self.chercher_outils();
         self.aller(v);
+        let (jeu, d, vues) = (self.p.jeu.clone(), self.p.dossier.clone(), self.p.images_vues.clone());
+        self.fil(move || Some(Msg::Images(jeu, images(&d, vues))));
     }
 
     fn nouveau_jeu(&mut self) {
@@ -286,7 +290,31 @@ impl Kit {
 
     fn lire_dossier(&mut self, p: PathBuf) {
         self.erreur = None;
-        self.fil(move || Some(Msg::Analyse(trouver_projet(&p).and_then(|d| analyser(&d).map(|a| (d, a))))));
+        let vues = if self.p.numero == 0 { Default::default() } else { self.p.images_vues.clone() };
+        self.fil(move || Some(Msg::Analyse(trouver_projet(&p).and_then(|d| analyser(&d).map(|a| (images(&d, vues), d, a))))));
+    }
+
+    /// Uses the pictures found in the game's `launcher` folder.
+    fn prendre(&mut self, i: Images) {
+        let l = match (&i.icone, &i.fond) {
+            (Some(_), Some(_)) => dit!("Icône et image trouvées dans le dossier « launcher » de ton jeu.", "Icon and picture found in your game's “launcher” folder."),
+            (Some(_), None) => dit!("Icône trouvée dans le dossier « launcher » de ton jeu.", "Icon found in your game's “launcher” folder."),
+            (None, Some(_)) => dit!("Image trouvée dans le dossier « launcher » de ton jeu.", "Picture found in your game's “launcher” folder."),
+            _ => String::new(),
+        };
+        self.erreur = i.erreur.or(self.erreur.take());
+        self.p.images_vues = i.vues;
+        if l.is_empty() {
+            return;
+        }
+        let nouveau = i.fond.is_some() && self.p.numero == 0;
+        self.p.icone = i.icone.unwrap_or(std::mem::take(&mut self.p.icone));
+        self.p.fond = i.fond.unwrap_or(std::mem::take(&mut self.p.fond));
+        self.look_change();
+        if let Some(c) = self.couleurs.first().filter(|_| nouveau) {
+            self.p.couleur = *c;
+        }
+        self.info = Some(if self.p.pret { l + &dit!(" Le nouveau look partira avec la prochaine publication.", " The new look goes out with your next version.") } else { l });
     }
 
     fn chercher_outils(&mut self) {
@@ -336,8 +364,12 @@ impl Kit {
         while let Ok(m) = self.rx.try_recv() {
             match m {
                 Msg::Dossier(p) => self.lire_dossier(p),
-                Msg::Analyse(Ok((d, a))) => {
+                Msg::Analyse(Ok((i, d, a))) => {
+                    if self.p.numero == 0 && d != self.p.dossier && !self.p.images_vues[1].is_empty() {
+                        self.p.fond.clear(); // it belonged to the other folder
+                    }
                     self.p.dossier = d;
+                    self.info = None;
                     if self.vue == Vue::Jeu && self.p.numero == 0 {
                         self.p.nom = a.nom.chars().take(40).collect();
                         self.p.nommer();
@@ -346,8 +378,15 @@ impl Kit {
                     self.analyse = Some(a);
                     self.version = self.proposer();
                     self.look_change();
+                    self.prendre(i);
                     self.garder();
                     self.chercher_outils();
+                }
+                Msg::Images(jeu, i) => {
+                    if jeu == self.p.jeu && self.envoi.is_none() && (i.vues != self.p.images_vues || i.erreur.is_some()) {
+                        self.prendre(i);
+                        self.garder();
+                    }
                 }
                 Msg::Analyse(Err(e)) => self.erreur = Some(e),
                 Msg::Outils(o) => {
@@ -781,7 +820,7 @@ impl Kit {
                 self.aide = !self.aide;
             }
             if self.aide {
-                bulle(ui, y + 38.0, &dit!("Celui qui contient le fichier **project.godot**. C'est le dossier que tu ouvres dans Godot.", "The one that contains the file **project.godot**. It is the folder you open in Godot."), X + 12.0);
+                bulle(ui, y + 38.0, &dit!("Celui qui contient le fichier **project.godot**. C'est le dossier que tu ouvres dans Godot. S'il a un dossier **launcher** avec **icon.png** et **background.png**, le kit les prend tout seul.", "The one that contains the file **project.godot**. It is the folder you open in Godot. If it has a **launcher** folder with **icon.png** and **background.png**, the kit picks them up."), X + 12.0);
             }
         }
         if analyse.is_some() {

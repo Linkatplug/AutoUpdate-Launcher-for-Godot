@@ -19,7 +19,7 @@ You get a single `.exe` with your game's name, icon and picture. It installs the
 ## How it works
 
 1. **Game.** Drop your Godot project folder. The kit finds the name, the icon and Godot itself.
-2. **Look.** Pick a background picture and a button color. The preview is the real launcher.
+2. **Look.** Pick a background picture and a button color, or [let the kit find your pictures](#icon-and-picture). The preview is the real launcher.
 3. **GitHub.** Choose who can play, then where your builds go: a new public repository, or the one your game already has. The kit finds it on its own, explains what each choice does, and lets you pick.
 4. **Key.** The kit opens the right GitHub page, already filled in, and shows you where to click.
 5. **Launcher.** One click exports the game, uploads it and builds your launcher. Copy the message and send it to your players.
@@ -31,6 +31,71 @@ After that, write one sentence about what's new and click **Publish**. You can a
 ![The launcher your players see](docs/launcher.png)
 
 The kit and the launcher open in English. Both can be switched to French.
+
+## Icon and picture
+
+Put your two pictures in a folder named `launcher`, next to `project.godot`. The kit loads them as soon as you give it your game.
+
+```
+my-game/
+├── project.godot
+└── launcher/
+    ├── icon.png
+    ├── background.png
+    └── .gdignore
+```
+
+| File | Best size | Good to know |
+|---|---|---|
+| `icon.png` | 512 × 512, square | A transparent background is fine. One big, simple shape: Windows also shows it very small. |
+| `background.png` | 1920 × 1080, landscape | No transparency. Keep the main subject on the right: the game's name and the update notes are written on the left. |
+| `.gdignore` | empty file | Optional. Tells Godot to leave this folder out of your game. |
+
+- PNG, JPG and WebP all work. Other sizes work too; the kit resizes them.
+- No `launcher/icon.png`? The kit uses the icon set in your Godot project.
+- No `launcher/background.png`? You can pick a picture in the kit, or keep the plain background it makes from your icon.
+- If your picture already shows the game's title, untick **Write the name on the picture** in the kit.
+- To change the look later, replace the files and reopen the kit. The new look goes out with your next version.
+
+### No pictures yet? Ask an AI
+
+Copy this prompt into the AI you use. If it can open your files (Claude Code, Codex, Cursor...), start it in your game's folder. If it is a chat that makes images, describe your game or attach a few screenshots, then save the two pictures in the `launcher` folder yourself.
+
+```text
+I need two pictures for the launcher of my Godot game: an icon and a background.
+
+First, learn what the game looks like. If you can open my files, read project.godot and look
+at the game's own art, menus and screenshots. If you cannot, use the screenshots and the
+description I give you, and ask me for them if they are missing. Match the game's style,
+colors and characters. Do not invent a different look.
+
+1. launcher/icon.png
+   - PNG, exactly 512 x 512 pixels, transparent background allowed
+   - one big, simple subject, centered, still easy to recognize at 32 x 32 pixels
+   - no text
+
+2. launcher/background.png
+   - PNG, exactly 1920 x 1080 pixels, no transparency
+   - main subject in the right third of the picture
+   - left two thirds calm and rather dark: the launcher writes the game's name and the
+     update notes there in light text
+   - nothing important within 40 pixels of the edges: they may be cropped
+   - no text, no logo, no buttons, no window frame
+
+Where to put them:
+- If you can write files, create a folder named "launcher" next to project.godot, save both
+  pictures there with exactly these names, and add an empty file named ".gdignore" in the
+  same folder. Do not change anything else in the project.
+- If you cannot write files, give me both pictures to download with exactly these names.
+
+If you cannot generate images, start from art or a screenshot that is already in the game
+and crop and resize it. If there is nothing usable, tell me so instead of drawing
+placeholder shapes, and write me a prompt for an image generator.
+
+At the end, open both files, check their size and format, and show them to me.
+```
+
+Then open the kit and drop your game folder: both pictures are already in place.
 
 ## Good to know
 
