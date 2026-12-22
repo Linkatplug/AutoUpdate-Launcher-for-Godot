@@ -1,5 +1,10 @@
 <p align="center"><img src="marque/logo.png" width="112" alt=""></p>
 
+<p align="center">
+<a href="README.md"><img src="docs/lang-en-on.png" height="44" alt="English (this page)"></a>
+<a href="README.fr.md"><img src="docs/lang-fr.png" height="44" alt="Lire en français"></a>
+</p>
+
 # AutoUpdate Launcher for Godot
 
 Make a launcher for your Godot game, send it to your friends once, and publish every update with one button. The builds are stored on GitHub, for free.
