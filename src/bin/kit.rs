@@ -21,6 +21,7 @@ const OK: Color32 = Color32::from_rgb(0x0b, 0x7a, 0x55);
 const ROUGE: Color32 = Color32::from_rgb(0xa3, 0x2a, 0x12);
 const BORD: Color32 = Color32::from_rgb(0x90, 0xa5, 0x9d);
 const CARTE: Color32 = Color32::from_rgb(0xb4, 0xc4, 0xbd);
+const VERSION: &str = env!("CARGO_PKG_VERSION");
 const LOGO: &[u8] = include_bytes!("../../marque/logo.png");
 const JEU: &[u8] = include_bytes!("../../marque/jeu.png");
 const ICONES: &[u8] = include_bytes!("../../marque/icones.png");
@@ -124,7 +125,7 @@ fn main() {
     }
     maj::ranger();
     let o = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default().with_title(PRODUIT).with_inner_size([1200.0, 750.0]).with_resizable(false).with_decorations(false).with_icon(icone_fenetre(LOGO)),
+        viewport: egui::ViewportBuilder::default().with_title(format!("{PRODUIT} {VERSION}")).with_inner_size([1200.0, 750.0]).with_resizable(false).with_decorations(false).with_icon(icone_fenetre(LOGO)),
         centered: true,
         ..Default::default()
     };
@@ -802,6 +803,7 @@ impl Kit {
         p.rect_filled(r, 0, ENCRE);
         p.image(self.logo.id(), boite(11.0, 6.0, 26.0, 26.0), ENTIER, Color32::WHITE);
         let n = p.text(pos2(46.0, 19.0), Align2::LEFT_CENTER, PRODUIT, police(15.0, "demi"), IVOIRE);
+        let n = p.text(pos2(n.max.x + 7.0, 19.0), Align2::LEFT_CENTER, VERSION, police(15.0, "fort"), Color32::from_rgb(0xff, 0xb3, 0x9f));
         p.text(pos2(n.max.x + 12.0, 19.0), Align2::LEFT_CENTER, SIGNATURE, police(14.0, "texte"), Color32::from_rgb(0x9f, 0xbc, 0xb3));
         if lien(ui, pos2(1082.0, 19.0), Align2::RIGHT_CENTER, if anglais() { "Français" } else { "English" }, 14.5, IVOIRE) {
             choisir_langue(anglais());
