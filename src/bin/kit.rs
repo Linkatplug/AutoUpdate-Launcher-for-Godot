@@ -37,6 +37,7 @@ fn plein() -> Teintes {
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Vue {
+    Accueil,
     Jeu,
     Look,
     Qui,
@@ -82,6 +83,14 @@ enum Msg {
     Publie(Box<Res<Projet>>),
     Sauvegarde(Res<()>),
     Restaure(Box<Res<Projet>>),
+}
+
+/// Pictures of a game on the home page.
+struct Vitrine {
+    jeu: String,
+    fond: egui::TextureHandle,
+    icone: egui::TextureHandle,
+    bande: [u8; 3],
 }
 
 /// Update of the kit itself.
@@ -143,6 +152,12 @@ struct Kit {
     p: Projet,
     /// Game that was open before "Add a game"
     avant: String,
+    vitrines: Vec<Vitrine>,
+    /// Game shown on the left of the home page: the last one pointed at
+    montre: String,
+    defile: f32,
+    /// Where "Keep this game" goes back to
+    avant_supprimer: Vue,
     vue: Vue,
     analyse: Option<Analyse>,
     details: Option<Details>,
@@ -197,7 +212,7 @@ impl Kit {
         let t = |n: &str, o: &[u8]| texture(&ctx, n, o).expect("picture");
         let projets = Projet::tous(&base);
         let mut s = Self {
-            fond: t("fond", JEU), icone: t("icone", JEU), logo: t("logo", LOGO), dessins: t("icones", ICONES), base, projets, p: Projet::nouveau(), avant: String::new(), vue: Vue::Jeu, analyse: None, details: None, outils: Default::default(), cherche: false,
+            fond: t("fond", JEU), icone: t("icone", JEU), logo: t("logo", LOGO), dessins: t("icones", ICONES), base, projets, p: Projet::nouveau(), avant: String::new(), vitrines: vec![], montre: String::new(), defile: 0.0, avant_supprimer: Vue::Accueil, vue: Vue::Jeu, analyse: None, details: None, outils: Default::default(), cherche: false,
             occupe: false, erreur: None, info: None, aide: false, couleurs: vec![], bande: [20, 22, 32], depot: String::new(), depot_jeu: None, avec_jeu: None, cle_bonne: false, version: String::new(), notes: String::new(), envoi: None,
             essai_auto: (Instant::now(), None), attend_export: false, sur: None, remettre: None, copie: None, maj: Default::default(), tx, rx, ctx,
             #[cfg(debug_assertions)]
@@ -206,7 +221,11 @@ impl Kit {
         };
         let i = s.projets.iter().position(|p| p.jeu == s.pref.jeu).unwrap_or(0);
         match s.projets.get(i).cloned() {
-            Some(p) => s.ouvrir(p),
+            // ready behind the home page: "publish when I export" keeps watching the last game
+            Some(p) => {
+                s.ouvrir(p);
+                s.aller(Vue::Accueil);
+            }
             None => s.look_change(),
         }
         let (maj, ctx) = (s.maj.clone(), s.ctx.clone());
@@ -279,6 +298,9 @@ impl Kit {
     }
 
     fn aller(&mut self, v: Vue) {
+        if v == Vue::Accueil {
+            self.preparer_vitrines();
+        }
         (self.vue, self.erreur, self.info, self.aide, self.sur, self.remettre) = (v, None, None, false, None, None);
         if v == Vue::Ou {
             let d = depot_git(&self.p.dossier);
@@ -308,7 +330,32 @@ impl Kit {
 
     /// Where the author left the game.
     fn etape(&self) -> Vue {
-        if self.p.pret { Vue::Tableau } else if self.p.depot.is_empty() { Vue::Look } else if self.p.jeton.is_empty() { Vue::Cle } else { Vue::Envoi }
+        etape(&self.p).0
+    }
+
+    fn preparer_vitrines(&mut self) {
+        self.vitrines = self.projets.iter().filter_map(|p| {
+            let icone = if p.icone.is_empty() { JEU } else { &p.icone };
+            let defaut;
+            let fond = if p.fond.is_empty() {
+                defaut = fond_par_defaut(p.couleur, icone);
+                &defaut
+            } else {
+                &p.fond
+            };
+            Some(Vitrine { jeu: p.jeu.clone(), fond: texture(&self.ctx, &format!("fond {}", p.jeu), fond)?, icone: texture(&self.ctx, &format!("icone {}", p.jeu), icone)?, bande: bande(&p.fond) })
+        }).collect();
+        self.montre = if self.projets.iter().any(|p| p.jeu == self.p.jeu) { self.p.jeu.clone() } else { self.projets.first().map_or(String::new(), |p| p.jeu.clone()) };
+    }
+
+    /// Opens a game from the home page; what was typed in the current one stays.
+    fn choisir_jeu(&mut self, p: Projet) {
+        if p.jeu == self.p.jeu {
+            self.aller(self.etape());
+        } else {
+            self.garder();
+            self.ouvrir(p);
+        }
     }
 
     /// Resumes a game where its author left it.
@@ -341,14 +388,16 @@ impl Kit {
         self.aller(Vue::Jeu);
     }
 
-    /// Leaves the first step for the list of games; a game already started stays in it.
+    /// Leaves the first step; a game already started stays in the list.
     fn quitter(&mut self) {
         if self.projets.iter().any(|p| p.jeu == self.p.jeu) {
             self.garder();
-        } else if let Some(p) = self.projets.iter().find(|p| p.jeu == self.avant).or(self.projets.first()).cloned() {
+            return self.aller(if self.p.pret { Vue::Reglages } else { Vue::Accueil });
+        }
+        if let Some(p) = self.projets.iter().find(|p| p.jeu == self.avant).or(self.projets.first()).cloned() {
             self.ouvrir(p);
         }
-        self.aller(Vue::Reglages);
+        self.aller(Vue::Accueil);
     }
 
     fn supprimer(&mut self) {
@@ -360,7 +409,7 @@ impl Kit {
         match self.projets.first().cloned() {
             Some(p) => {
                 self.ouvrir(p);
-                self.aller(Vue::Reglages);
+                self.aller(Vue::Accueil);
             }
             None => self.nouveau_jeu(),
         }
@@ -427,6 +476,7 @@ impl Kit {
         if let Some(c) = self.couleurs.first().filter(|_| nouveau) {
             self.p.couleur = *c;
         }
+        let l = if self.vue == Vue::Accueil { format!("{} : {l}", self.p.nom.trim()) } else { l };
         self.info = Some(if self.p.pret { l + &dit!(" Le nouveau look partira avec la prochaine publication.", " The new look goes out with your next version.") } else { l });
     }
 
@@ -792,6 +842,32 @@ fn couper(t: &str, n: usize) -> String {
     if t.chars().count() <= n { t.into() } else { t.chars().take(n - 1).collect::<String>().trim_end().to_string() + "…" }
 }
 
+fn apercu_de(ui: &Ui, jeu: &Projet, fond: &egui::TextureHandle, bande: [u8; 3], notes: &str, version: &str, maj: bool) {
+    let r = boite(34.0, 96.0, 432.0, 288.0);
+    ui.painter().rect_filled(r.translate(vec2(0.0, 12.0)).shrink2(vec2(6.0, 0.0)), 12, MAT_SOMBRE);
+    peindre(ui.painter(), r, fond, &Affiche {
+        nom: jeu.nom.trim(), titre_visible: jeu.titre_visible, couleur: jeu.couleur, bande,
+        surtitre: if maj { dit!("Nouveautés {version}", "What's new in {version}") } else { format!("Version {version}") },
+        notes: notes.into(), ligne: if maj { dit!("Version {version} disponible", "Version {version} available") } else { dit!("Prêt à installer", "Ready to install") },
+        detail: String::new(), alerte: false, bouton: if maj { dit!("METTRE À JOUR", "UPDATE") } else { dit!("INSTALLER", "INSTALL") }, actif: true, survol: false, progression: None,
+    });
+}
+
+/// Folder, repository and access of a game, on the mat.
+fn fiche_de(ui: &Ui, p: &Projet) {
+    ui.painter().rect_filled(boite(24.0, 410.0, 452.0, 104.0), 0, MAT);
+    for (i, (t, v)) in [(dit!("Dossier", "Folder"), chemin_court(&p.dossier, 44)), ("GitHub".into(), if p.depot.is_empty() { dit!("pas encore choisi", "not chosen yet") } else { couper(&p.depot, 44) }), (dit!("Joueurs", "Players"), if p.potes { dit!("seulement mes potes", "only my friends") } else { dit!("tout le monde", "everyone") })].iter().enumerate() {
+        let y = 430.0 + i as f32 * 30.0;
+        ui.painter().text(pos2(34.0, y), Align2::LEFT_CENTER, t, police(15.0, "texte"), Color32::from_rgb(0xb5, 0xd9, 0xcf));
+        ui.painter().text(pos2(106.0, y), Align2::LEFT_CENTER, v, police(15.0, "fort"), IVOIRE);
+    }
+}
+
+/// Where the author left a game, and the number of that step.
+fn etape(p: &Projet) -> (Vue, usize) {
+    if p.pret { (Vue::Tableau, 6) } else if p.depot.is_empty() { (Vue::Look, 2) } else if p.jeton.is_empty() { (Vue::Cle, 4) } else { (Vue::Envoi, 5) }
+}
+
 impl Kit {
     fn barre(&mut self, ui: &mut Ui) {
         let r = boite(0.0, 0.0, 1200.0, 38.0);
@@ -859,14 +935,7 @@ impl Kit {
     }
 
     fn apercu(&self, ui: &Ui, notes: &str, version: &str, maj: bool) {
-        let r = boite(34.0, 96.0, 432.0, 288.0);
-        ui.painter().rect_filled(r.translate(vec2(0.0, 12.0)).shrink2(vec2(6.0, 0.0)), 12, MAT_SOMBRE);
-        peindre(ui.painter(), r, &self.fond, &Affiche {
-            nom: self.p.nom.trim(), titre_visible: self.p.titre_visible, couleur: self.p.couleur, bande: self.bande,
-            surtitre: if maj { dit!("Nouveautés {version}", "What's new in {version}") } else { format!("Version {version}") },
-            notes: notes.into(), ligne: if maj { dit!("Version {version} disponible", "Version {version} available") } else { dit!("Prêt à installer", "Ready to install") },
-            detail: String::new(), alerte: false, bouton: if maj { dit!("METTRE À JOUR", "UPDATE") } else { dit!("INSTALLER", "INSTALL") }, actif: true, survol: false, progression: None,
-        });
+        apercu_de(ui, &self.p, &self.fond, self.bande, notes, version, maj);
     }
 
     /// The model-kit frame: each finished step is a painted part.
@@ -1516,10 +1585,15 @@ impl Kit {
         }
         // right side
         ui.painter().image(self.icone.id(), boite(X, 64.0, 48.0, 48.0), ENTIER, Color32::WHITE);
-        ui.painter().text(pos2(X + 62.0, 66.0), Align2::LEFT_TOP, couper(&self.p.nom, 32), police(20.0, "demi"), ENCRE);
+        ui.painter().text(pos2(X + 62.0, 66.0), Align2::LEFT_TOP, couper(&self.p.nom, 24), police(20.0, "demi"), ENCRE);
         ui.painter().text(pos2(X + 62.0, 92.0), Align2::LEFT_TOP, if self.p.potes { dit!("Seulement mes potes", "Only my friends") } else { dit!("Tout le monde", "Everyone") }, police(15.5, "texte"), DOUX);
-        if self.envoi.is_none() && lien(ui, pos2(X + L, 88.0), Align2::RIGHT_CENTER, &dit!("Réglages", "Settings"), 17.0, DOUX) {
-            return self.aller(Vue::Reglages);
+        if self.envoi.is_none() {
+            if lien(ui, pos2(X + L, 88.0), Align2::RIGHT_CENTER, &dit!("Réglages", "Settings"), 17.0, DOUX) {
+                return self.aller(Vue::Reglages);
+            }
+            if lien(ui, pos2(X + L - 100.0, 88.0), Align2::RIGHT_CENTER, &dit!("Tous mes jeux", "All my games"), 17.0, DOUX) {
+                return self.aller(Vue::Accueil);
+            }
         }
         let y = bloc(ui, X, 142.0, L, &if self.envoi.is_some() { dit!("C'est parti", "On its way") } else { dit!("Quoi de neuf ?", "What's new?") }, police(41.0, "titre"), ENCRE) + 8.0;
         if self.envoi.is_some() {
@@ -1588,52 +1662,86 @@ impl Kit {
         });
     }
 
-    /// Every game of the kit, on the mat. True when another one was opened.
-    fn tes_jeux(&mut self, ui: &mut Ui) -> bool {
-        self.tapis(ui, &dit!("Tes jeux", "Your games"));
-        let pas = (544.0 / self.projets.len().clamp(1, 10) as f32).min(76.0);
-        for (i, p) in self.projets.clone().into_iter().take(10).enumerate() {
-            let r = boite(34.0, 96.0 + i as f32 * pas, 432.0, pas - 8.0);
-            let ici = p.jeu == self.p.jeu;
-            let e = ui.interact(r, ui.scope_id().with(("jeu", i)), Sense::click());
-            e.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &p.nom));
-            ui.painter().rect_filled(r, 12, if ici { Color32::WHITE } else if e.hovered() { DOUX } else { MAT_SOMBRE });
-            ui.painter().text(pos2(56.0, r.center().y - 11.0), Align2::LEFT_CENTER, couper(&p.nom, 34), police(19.0, "demi"), if ici { ENCRE } else { IVOIRE });
-            ui.painter().text(pos2(56.0, r.center().y + 14.0), Align2::LEFT_CENTER, p.envois.first().map_or(dit!("Pas encore en ligne", "Not online yet"), |v| format!("{}, {}", v.version, il_y_a(v.date))), police(15.0, "texte"), if ici { DOUX } else { Color32::from_rgb(0xc6, 0xe2, 0xda) });
-            if e.clicked() && !ici {
-                self.garder();
-                self.ouvrir(p);
-                if !self.p.pret {
-                    self.aller(Vue::Reglages);
-                }
-                return true;
+    /// First page: every game, to open, set up or delete.
+    fn vue_accueil(&mut self, ui: &mut Ui) {
+        if self.envoi.is_some() {
+            return self.aller(Vue::Tableau); // an automatic publication has just started
+        }
+        self.tapis(ui, &dit!("Ce que voient tes joueurs", "What your players see"));
+        if let (Some(p), Some(v)) = (self.projets.iter().find(|p| p.jeu == self.montre), self.vitrines.iter().find(|v| v.jeu == self.montre)) {
+            let e = p.envois.first();
+            apercu_de(ui, p, &v.fond, v.bande, e.map_or("", |e| &e.notes), e.map_or("0.1.0", |e| &e.version), false);
+            fiche_de(ui, p);
+            if !p.pret {
+                self.grappe(ui, etape(p).1);
             }
         }
-        let t = Teintes { trait_: IVOIRE, ..plein() };
-        ui.painter().rect_filled(boite(34.0, 650.0, 432.0, 52.0), 10, MAT);
-        if bouton(ui, boite(34.0, 650.0, 206.0, 52.0), &dit!("Ajouter un jeu", "Add a game"), 17.0, Genre::Contour, true, &t) {
-            self.garder();
-            self.nouveau_jeu();
-            return true;
+        let y = self.entete(ui, 0, &dit!("Tes jeux", "Your games"), &dit!("Choisis un jeu pour publier une version, ou ajoutes-en un.", "Pick a game to publish a version, or add a new one.")) + 18.0;
+        let message = self.erreur.is_some() || self.info.is_some();
+        let zone = Rect::from_min_max(pos2(X - 4.0, y), pos2(X + L + 4.0, if message { 596.0 } else { 652.0 }));
+        let pas = 94.0;
+        let trop = (self.projets.len() as f32 * pas - 10.0 - zone.height()).max(0.0);
+        if ui.rect_contains_pointer(zone) {
+            self.defile -= ui.input(|i| i.smooth_scroll_delta().y);
         }
-        if bouton(ui, boite(256.0, 650.0, 210.0, 52.0), &dit!("Reprendre une copie", "Restore a backup"), 17.0, Genre::Contour, true, &t) {
+        self.defile = self.defile.clamp(0.0, trop);
+        let mut choix = None;
+        let mut u = ui.new_child(egui::UiBuilder::new().max_rect(zone));
+        u.set_clip_rect(zone);
+        for (i, p) in self.projets.iter().enumerate() {
+            let r = boite(X, y + i as f32 * pas - self.defile, L, 84.0);
+            if !r.intersects(zone) {
+                continue;
+            }
+            let i = u.interact(r, u.scope_id().with(("jeu", &p.jeu)), Sense::click());
+            i.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &p.nom));
+            if u.rect_contains_pointer(r) || i.has_focus() {
+                self.montre = p.jeu.clone();
+            }
+            let vif = self.montre == p.jeu;
+            u.painter().rect(r, 14, Color32::WHITE, Stroke::new(if vif { 2.5 } else { 1.5 }, if vif { ORANGE } else { CARTE }), StrokeKind::Inside);
+            if let Some(v) = self.vitrines.iter().find(|v| v.jeu == p.jeu) {
+                u.painter().image(v.icone.id(), Rect::from_min_size(r.min + vec2(16.0, 16.0), vec2(52.0, 52.0)), ENTIER, Color32::WHITE);
+            }
+            let x = r.min.x + 84.0;
+            u.painter().text(pos2(x, r.center().y - 13.0), Align2::LEFT_CENTER, couper(&p.nom, 25), police(21.0, "demi"), ENCRE);
+            let etat = p.envois.first().map_or(dit!("Pas encore en ligne", "Not online yet"), |e| dit!("{} en ligne, {}", "{} online, {}", couper(&e.version, 12), il_y_a(e.date)));
+            u.painter().text(pos2(x, r.center().y + 15.0), Align2::LEFT_CENTER, etat, police(15.0, "texte"), DOUX);
+            if i.hovered() {
+                u.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+            }
+            if i.clicked() {
+                choix = Some((p.clone(), None));
+            }
+            let d = pos2(r.max.x - 18.0, r.center().y);
+            if lien(&mut u, if p.pret { d + vec2(0.0, 15.0) } else { d }, Align2::RIGHT_CENTER, &dit!("Supprimer", "Delete"), 15.0, DOUX) {
+                choix = Some((p.clone(), Some(Vue::Supprimer)));
+            }
+            if p.pret && lien(&mut u, d - vec2(0.0, 13.0), Align2::RIGHT_CENTER, &dit!("Réglages", "Settings"), 15.0, DOUX) {
+                choix = Some((p.clone(), Some(Vue::Reglages)));
+            }
+        }
+        if trop > 0.0 {
+            let h = zone.height() * zone.height() / (zone.height() + trop);
+            let haut = zone.min.y + (zone.height() - h) * self.defile / trop;
+            ui.painter().rect_filled(boite(X + L + 14.0, haut, 5.0, h), 2, BORD);
+        }
+        if message {
+            self.messages(ui, 612.0);
+        }
+        if lien(ui, pos2(X, PIED + 26.0), Align2::LEFT_CENTER, &dit!("Reprendre une copie de secours", "Restore a backup"), 17.0, DOUX) {
             self.restaurer();
         }
-        false
-    }
-
-    /// A game whose creation was left before the end.
-    fn inacheve(&mut self, ui: &mut Ui) {
-        ui.painter().image(self.icone.id(), boite(X, 72.0, 72.0, 72.0), ENTIER, Color32::WHITE);
-        let y = bloc(ui, X, 162.0, L, self.p.nom.trim(), police(38.0, "titre"), ENCRE) + 8.0;
-        let y = para(ui, X, y, L, &dit!("Ce jeu n'est pas encore en ligne. Reprends sa création quand tu veux.", "This game is not online yet. Pick it up again whenever you like."), 17.0, DOUX) + 24.0;
-        if bouton(ui, boite(X, y, 270.0, 54.0), &dit!("Continuer la création", "Continue"), 19.0, Genre::Plein, true, &plein()) {
-            return self.aller(if self.cherche || self.pret_a_exporter() { self.etape() } else { Vue::Jeu });
+        if self.suite(ui, &dit!("Ajouter un jeu", "Add a game"), true) {
+            return self.nouveau_jeu();
         }
-        if bouton(ui, boite(X + 286.0, y, 210.0, 54.0), &dit!("Supprimer ce jeu", "Delete this game"), 17.0, Genre::Contour, true, &plein()) {
-            return self.aller(Vue::Supprimer);
+        if let Some((p, v)) = choix {
+            self.choisir_jeu(p);
+            if let Some(v) = v {
+                self.avant_supprimer = Vue::Accueil;
+                self.aller(v);
+            }
         }
-        self.messages(ui, y + 78.0);
     }
 
     fn vue_supprimer(&mut self, ui: &mut Ui) {
@@ -1654,7 +1762,7 @@ impl Kit {
         }
         self.messages(ui, y);
         if lien(ui, pos2(X, PIED + 26.0), Align2::LEFT_CENTER, &dit!("Garder ce jeu", "Keep this game"), 17.0, DOUX) || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
-            return self.aller(Vue::Reglages);
+            return self.aller(self.avant_supprimer);
         }
         let rouge = Teintes { fond: ROUGE, encre: Color32::WHITE, ..plein() };
         if bouton(ui, boite(X + L - 190.0, PIED, 190.0, 52.0), &dit!("Supprimer", "Delete"), 19.0, Genre::Plein, true, &rouge) {
@@ -1666,11 +1774,13 @@ impl Kit {
         if self.envoi.is_some() {
             return self.aller(Vue::Tableau); // an automatic publication has just started
         }
-        if self.tes_jeux(ui) {
-            return;
-        }
-        if !self.p.pret {
-            return self.inacheve(ui);
+        self.tapis(ui, &dit!("Le launcher de ce jeu", "This game's launcher"));
+        self.apercu(ui, "", self.p.envois.first().map_or("0.1.0", |e| e.version.as_str()), false);
+        fiche_de(ui, &self.p);
+        ui.painter().rect_filled(boite(34.0, 650.0, 230.0, 52.0), 10, MAT);
+        if bouton(ui, boite(34.0, 650.0, 230.0, 52.0), &dit!("Tous mes jeux", "All my games"), 18.0, Genre::Contour, true, &Teintes { trait_: IVOIRE, ..plein() }) {
+            self.garder();
+            return self.aller(Vue::Accueil);
         }
         let mut y = bloc(ui, X, 66.0, L, &dit!("Réglages", "Settings"), police(38.0, "titre"), ENCRE) + 14.0;
         let ligne = |ui: &mut Ui, y: &mut f32, titre: &str, d: &str, boutons: &[(&str, f32)]| -> Option<usize> {
@@ -1729,6 +1839,7 @@ impl Kit {
             self.sauvegarder();
         }
         if ligne(ui, &mut y, &dit!("Supprimer ce jeu", "Delete this game"), &dit!("Du kit seulement, pas de ton PC.", "From the kit only, not from your PC."), &[(&dit!("Supprimer", "Delete"), 124.0)]).is_some() {
+            self.avant_supprimer = Vue::Reglages;
             return self.aller(Vue::Supprimer);
         }
         if lien(ui, pos2(X + L, 92.0), Align2::RIGHT_CENTER, &dit!("Retour", "Back"), 18.0, DOUX) || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
@@ -1792,6 +1903,7 @@ impl eframe::App for Kit {
     fn ui(&mut self, ui: &mut Ui, _: &mut eframe::Frame) {
         ui.painter().rect_filled(boite(500.0, 38.0, 700.0, 712.0), 0, PAPIER);
         match self.vue {
+            Vue::Accueil => self.vue_accueil(ui),
             Vue::Jeu => self.vue_jeu(ui),
             Vue::Look => self.vue_look(ui),
             Vue::Qui => self.vue_qui(ui),
@@ -1821,7 +1933,7 @@ impl Kit {
             "backup" => { let r = self.p.sauvegarder(std::path::Path::new(v)); let _ = self.tx.send(Msg::Sauvegarde(r)); }
             "restore" => { let _ = self.tx.send(Msg::Restaure(Box::new(Projet::restaurer(std::path::Path::new(v))))); }
             "lang" => choisir_langue(v == "fr"),
-            "view" => self.aller(match v { "look" => Vue::Look, "who" => Vue::Qui, "where" => Vue::Ou, "key" => Vue::Cle, "send" => Vue::Envoi, "online" => Vue::EnLigne, "settings" => Vue::Reglages, "game" => Vue::Jeu, _ => Vue::Tableau }),
+            "view" => self.aller(match v { "home" => Vue::Accueil, "look" => Vue::Look, "who" => Vue::Qui, "where" => Vue::Ou, "key" => Vue::Cle, "send" => Vue::Envoi, "online" => Vue::EnLigne, "settings" => Vue::Reglages, "game" => Vue::Jeu, _ => Vue::Tableau }),
             _ => {}
         }
     }

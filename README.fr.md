@@ -33,7 +33,7 @@ Le kit s'ouvre en anglais : clique sur **Français**, en haut de la fenêtre.
 
 ![Le kit montre où cliquer sur GitHub](docs/key.fr.png)
 
-Ensuite, écris une phrase sur les nouveautés et clique sur **Publier**. Le kit peut aussi publier dès que tu exportes depuis Godot.
+Ensuite, écris une phrase sur les nouveautés et clique sur **Publier**. Le kit peut aussi publier dès que tu exportes depuis Godot. Le kit s'ouvre sur la liste de tes jeux : choisis celui que tu veux.
 
 ![Le launcher que voient tes joueurs](docs/launcher.fr.png)
 
@@ -121,7 +121,7 @@ Ensuite, ouvre le kit et glisse le dossier de ton jeu : les deux images sont dé
 
 **Une version ratée ?** Clique sur **Remettre** à côté d'une plus ancienne. Tes joueurs la reçoivent comme une mise à jour.
 
-**Fini avec un jeu ?** *Réglages > Supprimer ce jeu* l'enlève du kit. Ton projet Godot et ce qui est sur GitHub restent en place. Sans copie de secours, tu ne pourras plus envoyer de mise à jour aux joueurs qui ont déjà ce launcher.
+**Fini avec un jeu ?** **Supprimer**, dans la liste des jeux, l'enlève du kit. Ton projet Godot et ce qui est sur GitHub restent en place. Sans copie de secours, tu ne pourras plus envoyer de mise à jour aux joueurs qui ont déjà ce launcher.
 
 **Le kit se met à jour.** Quand une nouvelle version sort, un bouton orange apparaît en haut de la fenêtre. Un clic l'installe et relance le kit. Tes jeux, tes réglages et tes clés sont gardés.
 

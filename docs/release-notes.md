@@ -1,6 +1,7 @@
 **Download `AutoUpdate-Launcher-for-Godot.exe` and open it.** There is nothing to install. Your games, settings and GitHub key are kept if you already use the kit.
 
 **New**
+- The kit opens on a home page with all your games. Click one to publish a version, open its settings, delete it, or add a new game. **All my games** brings you back there.
 - The kit shows its version at the top of the window, and in its title in the taskbar.
 
 If you already have 1.0.3, click the orange button at the top of the kit. From an older version, download this one by hand.

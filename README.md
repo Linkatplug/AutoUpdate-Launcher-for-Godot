@@ -31,7 +31,7 @@ You get a single `.exe` with your game's name, icon and picture. It installs the
 
 ![The kit shows where to click on GitHub](docs/key.png)
 
-After that, write one sentence about what's new and click **Publish**. You can also let the kit publish whenever you export from Godot.
+After that, write one sentence about what's new and click **Publish**. You can also let the kit publish whenever you export from Godot. The kit opens on the list of your games: pick one to go on.
 
 ![The launcher your players see](docs/launcher.png)
 
@@ -116,7 +116,7 @@ Then open the kit and drop your game folder: both pictures are already in place.
 
 **Bad version?** Click **Restore** next to an older one. Players get it as an update.
 
-**Done with a game?** *Settings > Delete this game* removes it from the kit. Your Godot project and what is on GitHub stay. Without a backup, you can no longer update the players who already have that launcher.
+**Done with a game?** **Delete**, in the list of games, removes it from the kit. Your Godot project and what is on GitHub stay. Without a backup, you can no longer update the players who already have that launcher.
 
 **The kit updates itself.** When a new version is out, an orange button appears at the top of the window. One click installs it and restarts the kit. Your games, settings and keys are kept.
 
