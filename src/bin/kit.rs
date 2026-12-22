@@ -1088,7 +1088,7 @@ impl Kit {
         let Some(s) = self.envoi.clone() else { return };
         let (phase, f, t) = (s.phase.load(Relaxed), s.fait.load(Relaxed), s.total.load(Relaxed));
         let pas = if compact { 34.0 } else { 44.0 };
-        for (i, nom) in [dit!("Godot exporte le jeu", "Godot exports the game"), dit!("Je compare avec la version en ligne", "Comparing with the version online"), dit!("J'envoie ce qui a changé", "Uploading what changed"), dit!("Je vérifie comme le ferait un joueur", "Checking the way a player would")].iter().enumerate() {
+        for (i, nom) in [dit!("Export du jeu avec Godot", "Exporting the game with Godot"), dit!("Comparaison avec la version en ligne", "Comparing with the version online"), dit!("Envoi des changements", "Uploading what changed"), dit!("Vérification du launcher", "Checking the launcher")].iter().enumerate() {
             let n = i as u8 + 1;
             let c = pos2(X + 14.0, y + 14.0 + i as f32 * pas);
             if n < phase {
