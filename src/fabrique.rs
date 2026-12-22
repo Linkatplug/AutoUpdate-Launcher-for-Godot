@@ -21,6 +21,9 @@ pub struct Fiche {
     /// Language shown first; the player can change it.
     pub francais: bool,
     pub numero: u64,
+    /// First version of this game in a repository that held those of another one.
+    #[serde(default)]
+    pub depuis: u64,
 }
 
 #[derive(Clone, Default)]

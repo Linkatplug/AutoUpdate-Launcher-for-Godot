@@ -178,6 +178,11 @@ impl GitHub {
         Ok(l)
     }
 
+    /// Latest release of the repository, as GitHub describes it.
+    pub fn derniere_page(&self) -> Res<Value> {
+        Self::bon(self.appel("GET", &format!("/repos/{}/releases/latest", self.depot), None))
+    }
+
     /// Prepares an invisible version.
     pub fn brouillon(&self, etiquette: &str, titre: &str, notes: &str) -> Res<Publiee> {
         Self::bon(self.appel("POST", &format!("/repos/{}/releases", self.depot), Some(json!({ "tag_name": etiquette, "name": titre, "body": notes, "draft": true })))).map(|v| Publiee::lire(&v))

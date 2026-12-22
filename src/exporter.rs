@@ -52,8 +52,64 @@ pub fn trouver_projet(p: &Path) -> Res<PathBuf> {
     match l.len() {
         1 => Ok(l.remove(0)),
         0 => Err(dit!("Il n'y a pas de project.godot dans ce dossier. Choisis celui que tu ouvres dans Godot.", "There is no project.godot in this folder. Pick the one you open in Godot.")),
-        _ => Err(dit!("Il y a plusieurs jeux dans ce dossier. Choisis celui d'un seul jeu.", "There are several games in this folder. Pick the folder of one game.")),
+        n => {
+            l.sort();
+            let noms = l.iter().take(4).filter_map(|p| p.file_name()).map(|n| n.to_string_lossy()).collect::<Vec<_>>().join(", ") + if n > 4 { "…" } else { "" };
+            Err(dit!("Il y a {n} projets Godot dans ce dossier : {noms}. Choisis le bon.", "There are {n} Godot projects in this folder: {noms}. Pick the right one."))
+        }
     }
+}
+
+/// What helps the author recognise the right copy of the game.
+#[derive(Clone, Default, Debug, PartialEq)]
+pub struct Details {
+    pub scenes: usize,
+    pub scripts: usize,
+    /// Last file worked on, and when
+    pub dernier: String,
+    pub modifie: u64,
+    /// Another copy of the same game next to this one, changed later
+    pub plus_recent: Option<(String, u64)>,
+}
+
+pub fn details(dossier: &Path) -> Details {
+    let mut d = Details::default();
+    let (mut pile, mut vus) = (vec![dossier.to_path_buf()], 0);
+    while let Some(p) = pile.pop() {
+        for e in std::fs::read_dir(p).into_iter().flatten().flatten() {
+            vus += 1;
+            if vus > 100_000 {
+                return d;
+            }
+            let nom = e.file_name().to_string_lossy().to_string();
+            let Ok(t) = e.file_type() else { continue };
+            if t.is_dir() && !nom.starts_with('.') {
+                pile.push(e.path());
+            }
+            let ext = nom.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
+            // only what the author writes: Godot rewrites its own files at every start
+            if !t.is_file() || !["tscn", "scn", "gd", "cs", "tres", "gdshader"].contains(&&ext[..]) {
+                continue;
+            }
+            d.scenes += (ext == "tscn" || ext == "scn") as usize;
+            d.scripts += (ext == "gd" || ext == "cs") as usize;
+            let quand = e.metadata().ok().and_then(|m| m.modified().ok()).and_then(|m| m.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |m| m.as_secs());
+            if quand > d.modifie {
+                (d.modifie, d.dernier) = (quand, nom);
+            }
+        }
+    }
+    d
+}
+
+/// Same thing, and a look at the folders next to it.
+pub fn details_et_voisins(dossier: &Path) -> Details {
+    let nom = |p: &Path| std::fs::read_to_string(p.join("project.godot")).ok().and_then(|t| valeur(&t, "application", "config/name"));
+    let mut d = details(dossier);
+    let Some(ici) = nom(dossier) else { return d };
+    let voisins = dossier.parent().and_then(|p| std::fs::read_dir(p).ok()).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p != dossier && nom(p).as_ref() == Some(&ici));
+    d.plus_recent = voisins.take(20).map(|p| (p.file_name().unwrap_or_default().to_string_lossy().to_string(), details(&p).modifie)).filter(|v| v.1 > d.modifie + 60).max_by_key(|v| v.1);
+    d
 }
 
 pub fn analyser(dossier: &Path) -> Res<Analyse> {
@@ -394,6 +450,31 @@ mod tests {
         std::fs::create_dir_all(d.join(".git")).unwrap();
         std::fs::write(d.join(".git/config"), "[core]\n\tbare = false\n[remote \"fork\"]\n\turl = https://github.com/Other/fork.git\n[remote \"origin\"]\n\turl = https://me:secret@github.com/Moi/mon-jeu.git\n").unwrap();
         assert_eq!(depot_git(&p).as_deref(), Some("Moi/mon-jeu"), "found from a sub-folder, without the password");
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn reconnait_la_bonne_copie() {
+        let d = std::env::temp_dir().join(format!("aul-copies-{}", std::process::id()));
+        let ecrire = |f: &str, t: &str, age: u64| {
+            let p = d.join(f);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(&p, t).unwrap();
+            std::fs::File::options().write(true).open(&p).unwrap().set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(age)).unwrap();
+        };
+        let projet = |n: &str| format!("config_version=5\n[application]\nconfig/name=\"{n}\"\n");
+        for (c, n, age) in [("v1", "Lantern", 9000), ("v2", "Lantern", 5000), ("other", "Another", 10)] {
+            ecrire(&format!("{c}/project.godot"), &projet(n), age);
+            ecrire(&format!("{c}/main.tscn"), "", age + 50);
+            ecrire(&format!("{c}/scripts/player.gd"), "", age);
+            ecrire(&format!("{c}/.godot/cache.gd"), "", 0);
+        }
+        let v1 = details_et_voisins(&d.join("v1"));
+        assert_eq!((v1.scenes, v1.scripts, v1.dernier.as_str()), (1, 1, "player.gd"), "Godot's own folder does not count");
+        assert_eq!(v1.plus_recent.unwrap().0, "v2", "another game is not a copy");
+        assert_eq!(details_et_voisins(&d.join("v2")).plus_recent, None);
+        let e = trouver_projet(&d).unwrap_err();
+        assert!(e.contains("other, v1, v2"), "{e}");
         std::fs::remove_dir_all(d).unwrap();
     }
 

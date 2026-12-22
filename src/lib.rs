@@ -5,6 +5,7 @@ pub mod exporter;
 pub mod fabrique;
 pub mod github;
 pub mod installation;
+pub mod maj;
 pub mod projet;
 pub mod publication;
 #[cfg(debug_assertions)]
@@ -42,6 +43,10 @@ pub fn choisir_langue(francais: bool) {
 pub const ABIME: &str = "bloc abîmé";
 
 pub type Res<T> = Result<T, String>;
+
+pub fn signature_fausse() -> String {
+    dit!("La signature de la version est fausse. Rien n'a été installé.", "The version signature is wrong. Nothing was installed.")
+}
 
 pub fn dire<E: std::fmt::Display>(quoi: &str) -> impl Fn(E) -> String + '_ {
     move |e| format!("{quoi} : {e}")
@@ -240,7 +245,7 @@ impl Manifeste {
         let e: Enveloppe = serde_json::from_slice(octets).map_err(|_| dit!("La description de la version est illisible.", "The version description is unreadable."))?;
         signature::UnparsedPublicKey::new(&signature::ED25519, cle_publique)
             .verify(e.manifeste.as_bytes(), &dehexa(&e.signature)?)
-            .map_err(|_| dit!("La signature de la version est fausse. Rien n'a été installé.", "The version signature is wrong. Nothing was installed."))?;
+            .map_err(|_| signature_fausse())?;
         let m: Self = serde_json::from_str(&e.manifeste).map_err(|_| dit!("Cette version demande un launcher plus récent.", "This version needs a newer launcher."))?;
         m.controler(jeu)?;
         Ok(m)

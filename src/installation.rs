@@ -60,6 +60,8 @@ pub struct Depot {
     /// Game identifier and program started by PLAY: fixed in the launcher, never read online.
     pub jeu: String,
     pub programme: String,
+    /// First version of this game when the repository already held those of another one.
+    pub depuis: u64,
     /// Final addresses of the packages: GitHub gives them for a few minutes.
     pub finales: std::sync::Mutex<HashMap<String, (String, std::time::Instant)>>,
 }
@@ -97,6 +99,22 @@ pub fn agent(adresse: &str) -> ureq::Agent {
         .user_agent("AutoUpdate-Launcher")
         .build()
         .into()
+}
+
+/// One file from GitHub, in memory, with its progress.
+pub fn obtenir(adresse: &str, taille: u64, suivi: &Suivi) -> Res<Vec<u8>> {
+    let d = Depot { racine: PathBuf::new(), adresse: String::new(), cle_publique: vec![], cle: None, jeu: String::new(), programme: String::new(), depuis: 0, finales: Default::default() };
+    let mut flux = d.demander(adresse, None)?.into_body().into_reader().take(taille + 1);
+    let (mut o, mut tampon) = (Vec::with_capacity(taille as usize), vec![0; 1 << 16]);
+    loop {
+        suivi.continuer()?;
+        let n = flux.read(&mut tampon).map_err(dire(&dit!("liaison coupée", "connection lost")))?;
+        if n == 0 {
+            return Ok(o);
+        }
+        o.extend_from_slice(&tampon[..n]);
+        suivi.fait.store(o.len() as u64, Relaxed);
+    }
 }
 
 impl Depot {
@@ -183,7 +201,7 @@ impl Depot {
     /// minutes behind (or answer "nothing"), so the next numbers are then asked for directly.
     pub fn derniere(&self) -> Res<Trouvee> {
         let mut t = match self.telecharger(&format!("{}/latest/download/{FICHIER_VERSION}", self.adresse)) {
-            Err(e) if e == absente() => self.numero(self.etat().plus_haut.max(1))?,
+            Err(e) if e == absente() || self.depuis > 1 => self.numero(self.etat().plus_haut.max(self.depuis).max(1))?,
             r => r?,
         };
         while let Ok(suivante) = self.numero(t.0.numero + 1) {
@@ -532,7 +550,7 @@ mod tests {
         assert_eq!(crate::github::GitHub::depot_public("linkatplug/autoupdate-launcher-for-godot").unwrap(), "Linkatplug/AutoUpdate-Launcher-for-Godot");
         assert!(crate::github::GitHub::depot_public("linkatplug/this-does-not-exist-42").is_err());
         assert!(crate::github::GitHub::new("Linkatplug/AutoUpdate-Launcher-for-Godot", "github_pat_wrong").verifier("").unwrap_err().contains("does not know"));
-        let d = |a: &str| Depot { racine: std::env::temp_dir(), adresse: format!("https://github.com/{a}/releases"), cle_publique: vec![], cle: None, jeu: String::new(), programme: String::new(), finales: Default::default() };
+        let d = |a: &str| Depot { racine: std::env::temp_dir(), adresse: format!("https://github.com/{a}/releases"), cle_publique: vec![], cle: None, jeu: String::new(), programme: String::new(), depuis: 0, finales: Default::default() };
         assert_eq!(d("Linkatplug/AutoUpdate-Launcher-for-Godot").derniere().unwrap_err(), absente());
         let g = d("godotengine/godot");
         let mut r = g.demander(&format!("{}/download/4.2-stable/SHA512-SUMS.txt", g.adresse), Some((10, 50))).unwrap();

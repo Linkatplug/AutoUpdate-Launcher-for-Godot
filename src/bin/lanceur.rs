@@ -584,7 +584,7 @@ impl eframe::App for App {
 
 // ---------------------------------------------------------------- helpers
 fn ouvrir(base: &Path, c: &Config, f: &fabrique::Fiche) -> Depot {
-    Depot { racine: c.dossier.clone().unwrap_or(base.join("jeu")), adresse: f.adresse.clone(), cle_publique: dehexa(&f.cle_publique).unwrap_or_default(), cle: Cle::depuis(&c.code, &f.jeu).ok(), jeu: f.jeu.clone(), programme: f.programme.clone(), finales: Default::default() }
+    Depot { racine: c.dossier.clone().unwrap_or(base.join("jeu")), adresse: f.adresse.clone(), cle_publique: dehexa(&f.cle_publique).unwrap_or_default(), cle: Cle::depuis(&c.code, &f.jeu).ok(), jeu: f.jeu.clone(), programme: f.programme.clone(), depuis: f.depuis, finales: Default::default() }
 }
 
 fn mo(o: u64) -> String {

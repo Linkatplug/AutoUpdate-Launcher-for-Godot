@@ -1,12 +1,16 @@
 """Local stand-in for GitHub: API, uploads, downloads with redirects and ranges.
 usage: python fake_github.py <port> <log> [cut]   ("cut": the first big upload is dropped halfway)"""
-import base64, http.server, itertools, json, os, re, sys, threading, urllib.parse
+import base64, hashlib, http.server, itertools, json, os, re, sys, threading, urllib.parse
 PORT, LOG, CUT = int(sys.argv[1]), open(sys.argv[2], "a", buffering=1), "cut" in sys.argv
 ids, lock = itertools.count(1), threading.RLock()
 repos = {n: dict(readme=None, releases=[]) for n in ("Someone/lantern-game", "Someone/second-game")}
 repos["Someone/my-game"] = dict(readme=b"# My own page", releases=[])
 repos["Someone/secret-game"] = dict(readme=b"x", private=True, releases=[])
 repos["Someone/no-readme"] = dict(readme=None, code=True, releases=[])
+# update of the kit itself: put a finished kit in "<log>.kit"
+if os.path.exists(sys.argv[2] + ".kit"):
+    kit = dict(id=next(ids), name="AutoUpdate-Launcher-for-Godot.exe", data=open(sys.argv[2] + ".kit", "rb").read(), state="uploaded")
+    repos["Linkatplug/AutoUpdate-Launcher-for-Godot"] = dict(readme=b"x", releases=[dict(id=next(ids), tag="v9.0.0", name="9", body="", draft=False, latest=True, assets=[kit])])
 WRITE, READ = "github_pat_good", "github_pat_readonly"
 state = dict(cut=CUT, bytes=0)
 
@@ -21,7 +25,7 @@ class H(http.server.BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(o))); self.end_headers(); self.wfile.write(o)
     def rel(self, r):
         return dict(id=r["id"], tag_name=r["tag"], draft=r["draft"], name=r["name"], body=r["body"],
-                    assets=[dict(id=a["id"], name=a["name"], size=len(a["data"]), state=a["state"]) for a in r["assets"]])
+                    assets=[dict(id=a["id"], name=a["name"], size=len(a["data"]), digest="sha256:" + hashlib.sha256(a["data"]).hexdigest(), state=a["state"]) for a in r["assets"]])
     def go(self):
         u = urllib.parse.urlsplit(self.path); q = dict(urllib.parse.parse_qsl(u.query)); path = urllib.parse.unquote(u.path)
         n = int(self.headers.get("Content-Length") or 0)
@@ -71,6 +75,9 @@ class H(http.server.BaseHTTPRequestHandler):
             if not d["readme"] and not d.get("code"): return self.out(422, dict(message="Repository is empty."))
             j = json.loads(body); r = dict(id=next(ids), tag=j["tag_name"], name=j.get("name"), body=j.get("body"), draft=j["draft"], latest=False, assets=[])
             d["releases"].append(r); return self.out(201, self.rel(r))
+        if rest == "/releases/latest":
+            r = next((r for r in d["releases"] if r["latest"] and not r["draft"]), None)
+            return self.out(200, self.rel(r)) if r else self.out(404, dict(message="Not Found"))
         g = re.match(r"/releases/assets/(\d+)$", rest)
         if g and c == "PATCH":
             next(a for r in d["releases"] for a in r["assets"] if a["id"] == int(g[1]))["name"] = json.loads(body)["name"]; return self.out(200, {})

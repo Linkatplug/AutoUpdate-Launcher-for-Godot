@@ -12,6 +12,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: rustup update stable --no-self-update
+      # the kit compares this number with the tag to know whether it is up to date
+      - shell: pwsh
+        run: if ("v" + (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages[0].version -ne $env:GITHUB_REF_NAME) { throw "The tag and Cargo.toml do not match" }
       - run: cargo test --locked
       - shell: cmd
         run: call build.cmd

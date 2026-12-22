@@ -25,7 +25,7 @@ Le kit s'ouvre en anglais : clique sur **Français**, en haut de la fenêtre.
 
 ## Comment ça marche
 
-1. **Jeu.** Glisse le dossier de ton projet Godot. Le kit trouve le nom, l'icône et Godot tout seul.
+1. **Jeu.** Glisse le dossier de ton projet Godot. Le kit trouve le nom, l'icône et Godot tout seul, puis te montre le dossier, la version et la dernière modification pour vérifier que c'est la bonne copie.
 2. **Look.** Choisis une image de fond et une couleur de bouton, ou [laisse le kit trouver tes images](#icône-et-image). L'aperçu montre le vrai launcher.
 3. **GitHub.** Choisis qui peut jouer, puis où vont tes versions : dans un nouveau dépôt public, ou dans celui que ton jeu a déjà. Le kit le trouve tout seul, t'explique ce que fait chaque choix et te laisse décider.
 4. **Clé.** Le kit ouvre la bonne page de GitHub, déjà remplie, et te montre où cliquer.
@@ -121,11 +121,16 @@ Ensuite, ouvre le kit et glisse le dossier de ton jeu : les deux images sont dé
 
 **Une version ratée ?** Clique sur **Remettre** à côté d'une plus ancienne. Tes joueurs la reçoivent comme une mise à jour.
 
+**Fini avec un jeu ?** *Réglages > Supprimer ce jeu* l'enlève du kit. Ton projet Godot et ce qui est sur GitHub restent en place. Sans copie de secours, tu ne pourras plus envoyer de mise à jour aux joueurs qui ont déjà ce launcher.
+
+**Le kit se met à jour.** Quand une nouvelle version sort, un bouton orange apparaît en haut de la fenêtre. Un clic l'installe et relance le kit. Tes jeux, tes réglages et tes clés sont gardés.
+
 ## Sécurité
 
 - Ta clé GitHub reste sur ton PC, verrouillée avec ton compte Windows. Elle n'ouvre que le dépôt que tu choisis, et elle n'est jamais mise dans un launcher. GitHub n'a pas de clé limitée aux releases : si tu utilises le dépôt de ton jeu, la clé pourrait aussi modifier son code. Le kit ne le fait jamais. Si ça te gêne, prends plutôt un dépôt à part.
 - Le launcher vérifie la signature de chaque version et l'empreinte de chaque fichier avant d'installer. Il refuse les versions plus anciennes que celle installée.
 - GitHub ne fournit que des données. Le programme lancé par le bouton JOUER est fixé dans le launcher.
+- Quand le kit s'ouvre, il demande à GitHub le numéro de sa dernière version. Il ne la télécharge que si tu cliques, et vérifie son empreinte avant de se remplacer.
 - Le launcher ne collecte et n'envoie rien. Le diagnostic est seulement copié dans le presse-papiers, quand le joueur le demande.
 
 ## Le compiler toi-même
@@ -139,6 +144,7 @@ Installe [Rust](https://rustup.rs), puis lance `build.cmd`. Le résultat est `di
 | `src/bin/assembler.rs` | Range le launcher vide dans le kit |
 | `src/publication.rs`, `src/github.rs` | La publication |
 | `src/installation.rs` | Installer, mettre à jour, réparer |
+| `src/maj.rs` | La mise à jour du kit lui-même |
 | `src/fabrique.rs` | Transforme le launcher vide en ton launcher, sans compilateur |
 | `src/exporter.rs` | Lit et exporte le projet Godot |
 | `tests/fake_github.py` | Un faux GitHub local, pour essayer tout le parcours hors ligne |

@@ -27,6 +27,11 @@ pub fn identique() -> String {
     dit!("Rien n'a changé depuis la dernière version.", "Nothing changed since the last version.")
 }
 
+/// The repository holds versions signed with a key this game does not have.
+pub fn autre_jeu() -> String {
+    dit!("Ce dépôt contient déjà les versions d'un autre jeu, ou d'un jeu supprimé du kit.", "This repository already holds the versions of another game, or of a game deleted from the kit.")
+}
+
 struct Colis {
     paquets: Vec<Paquet>,
     neufs: Vec<Vec<u8>>,
@@ -101,7 +106,7 @@ pub fn publier(mut p: Projet, version: &str, notes: &str, source: Source, vide: 
     }
     let travail = p.travail(base);
     let gh = GitHub::new(&p.depot, &p.jeton);
-    let public = p.depot_public(base)?;
+    let mut public = p.depot_public(base)?;
     let cle = p.cle();
     let temoin = cle.as_ref().map_or(String::new(), |c| c.temoin());
 
@@ -126,13 +131,25 @@ pub fn publier(mut p: Projet, version: &str, notes: &str, source: Source, vide: 
     // 2. what is already online
     suivi.phase(PREPARER, 0);
     let publiees = liste(&gh, p.numero, suivi)?;
-    let en_ligne = derniere_en_ligne(&public, &publiees, &p.copie_version(base), suivi)?;
+    let en_ligne = match derniere_en_ligne(&public, &publiees, &p.copie_version(base), suivi) {
+        Err(e) if p.numero == 0 && e == signature_fausse() => {
+            if !p.repartir {
+                return Err(autre_jeu());
+            }
+            None
+        }
+        r => r?,
+    };
     // leftovers of an interrupted publication
     for r in publiees.iter().filter(|r| r.brouillon && r.etiquette.strip_prefix('n').is_some_and(|n| n.parse::<u64>().is_ok())) {
         let _ = gh.retirer(r.id);
     }
     let la = |q: &Paquet| publiees.iter().any(|r| !r.brouillon && r.etiquette == q.etiquette && r.fichiers.iter().any(|f| f.0 == q.nom && f.1 == q.taille));
     let numero = publiees.iter().filter_map(|r| r.etiquette.strip_prefix('n')?.parse::<u64>().ok()).chain([p.numero, en_ligne.as_ref().map_or(0, |m| m.numero)]).max().unwrap_or(0) + 1;
+    if p.repartir && en_ligne.is_none() {
+        (p.depuis, public.depuis) = (numero, numero);
+    }
+    p.repartir = false;
     let mut colis = Colis { paquets: vec![], neufs: vec![], connus: Default::default(), anciens: 0, etiquette: etiquette(numero) };
     let ancien = match &source {
         Source::Retour(e) => Some(public.numero(e.numero).map_err(|x| if x == absente() { dit!("La {} n'est plus sur GitHub.", "Version {} is no longer on GitHub.", e.version) } else { x })?.0),

@@ -23,7 +23,7 @@ You get a single `.exe` with your game's name, icon and picture. It installs the
 
 ## How it works
 
-1. **Game.** Drop your Godot project folder. The kit finds the name, the icon and Godot itself.
+1. **Game.** Drop your Godot project folder. The kit finds the name, the icon and Godot itself, then shows the folder, the version and the last change so you can check it is the right copy.
 2. **Look.** Pick a background picture and a button color, or [let the kit find your pictures](#icon-and-picture). The preview is the real launcher.
 3. **GitHub.** Choose who can play, then where your builds go: a new public repository, or the one your game already has. The kit finds it on its own, explains what each choice does, and lets you pick.
 4. **Key.** The kit opens the right GitHub page, already filled in, and shows you where to click.
@@ -116,11 +116,16 @@ Then open the kit and drop your game folder: both pictures are already in place.
 
 **Bad version?** Click **Restore** next to an older one. Players get it as an update.
 
+**Done with a game?** *Settings > Delete this game* removes it from the kit. Your Godot project and what is on GitHub stay. Without a backup, you can no longer update the players who already have that launcher.
+
+**The kit updates itself.** When a new version is out, an orange button appears at the top of the window. One click installs it and restarts the kit. Your games, settings and keys are kept.
+
 ## Security
 
 - Your GitHub key stays on your PC, locked with your Windows account. It only has access to the repository you choose, and it is never put in a launcher. GitHub has no key limited to releases: if you use your game's own repository, the key could also change its code. The kit never does. Prefer a separate repository if that bothers you.
 - The launcher checks the signature of every version and the fingerprint of every file before installing. It refuses versions older than the one installed.
 - GitHub only provides data. The program that PLAY starts is fixed inside the launcher.
+- When the kit opens, it asks GitHub for the number of its latest version. It downloads that version only when you click, and checks its fingerprint before replacing itself.
 - Nothing is collected or sent by the launcher. Diagnostics are copied to the clipboard only when the player asks.
 
 ## Build it yourself
@@ -134,6 +139,7 @@ Install [Rust](https://rustup.rs), then run `build.cmd`. The result is `dist\Aut
 | `src/bin/assembler.rs` | Puts the empty launcher inside the kit |
 | `src/publication.rs`, `src/github.rs` | Publishing |
 | `src/installation.rs` | Installing, updating, repairing |
+| `src/maj.rs` | Updating the kit itself |
 | `src/fabrique.rs` | Turns the empty launcher into yours, without a compiler |
 | `src/exporter.rs` | Reads and exports the Godot project |
 | `tests/fake_github.py` | A local stand-in for GitHub, for trying the whole journey offline |

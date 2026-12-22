@@ -27,6 +27,11 @@ pub struct Projet {
     pub numero: u64,
     pub numero_lanceur: u64,
     pub envois: Vec<Envoi>,
+    /// First version of this game when its repository already held those of another one
+    pub depuis: u64,
+    /// The author agreed to start again in such a repository
+    #[serde(skip)]
+    pub repartir: bool,
     pub auto: bool,
     /// Last export made from Godot that was published or seen.
     pub export_vu: (u64, u64),
@@ -166,6 +171,7 @@ impl Projet {
             titre_visible: self.titre_visible,
             francais: !anglais(),
             numero: self.numero_lanceur,
+            depuis: self.depuis,
         };
         Ok(Contenu { fiche, fond: self.fond.clone(), icone: self.icone.clone() })
     }
@@ -179,6 +185,7 @@ impl Projet {
             cle: self.cle(),
             jeu: self.jeu.clone(),
             programme: self.programme.clone(),
+            depuis: self.depuis,
             finales: Default::default(),
         })
     }
@@ -220,9 +227,19 @@ impl Projet {
         Ok(p)
     }
 
-    pub fn oublier(&self, base: &Path) {
+    /// Removes the game from the kit only: the Godot project and GitHub are left alone.
+    pub fn oublier(&self, base: &Path) -> Res<()> {
+        if self.jeu.len() != 16 || !self.jeu.chars().all(|c| c.is_ascii_hexdigit()) {
+            return Err("kit".into()); // never the folder that holds every game
+        }
+        // this file makes the game exist; a launcher still open can only keep its own leftovers
+        match std::fs::remove_file(self.dossier_kit(base).join("jeu.json")) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(dit!("Impossible de supprimer ce jeu : {e}", "Cannot delete this game: {e}")),
+            _ => {}
+        }
         let _ = std::fs::remove_dir_all(self.dossier_kit(base));
         let _ = std::fs::remove_dir_all(self.travail(base));
+        Ok(())
     }
 }
 
@@ -262,6 +279,31 @@ mod tests {
         assert!(!std::fs::read_to_string(d.join("copie")).unwrap().contains("github_pat_secret"), "the GitHub key stays out of the backup");
         assert!(Projet::restaurer(&d.join("copie")).unwrap().code == p.code);
         assert_eq!(["0.1.9", "1", "", "beta", "2.4"].map(version_suivante), ["0.1.10", "1.0.1", "0.1.0", "0.1.0", "2.4.1"]);
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn oublie_un_seul_jeu() {
+        let d = std::env::temp_dir().join(format!("aul-oubli-{}", std::process::id()));
+        let godot = d.join("mon jeu");
+        std::fs::create_dir_all(&godot).unwrap();
+        std::fs::write(godot.join("project.godot"), "x").unwrap();
+        let (mut a, mut b) = (Projet::nouveau(), Projet::nouveau());
+        (a.dossier, b.dossier) = (godot.clone(), godot.clone());
+        a.nom = "Lanterne".into();
+        a.nommer();
+        a.garder(&d).unwrap();
+        b.garder(&d).unwrap();
+        a.sauvegarder(&d.join("copie")).unwrap();
+        a.oublier(&d).unwrap();
+        assert!(!d.join("jeux").join(&a.jeu).exists());
+        assert_eq!(Projet::tous(&d).iter().map(|p| &p.jeu).collect::<Vec<_>>(), [&b.jeu], "the other game stays");
+        assert!(godot.join("project.godot").exists(), "the Godot project is never touched");
+        assert!(Projet::restaurer(&d.join("copie")).unwrap().signature == a.signature, "the backup still works");
+        a.oublier(&d).unwrap(); // twice changes nothing
+        a.jeu.clear();
+        assert!(a.oublier(&d).is_err(), "a game without identifier would be the folder of all games");
+        assert_eq!(Projet::tous(&d).len(), 1);
         std::fs::remove_dir_all(d).unwrap();
     }
 }

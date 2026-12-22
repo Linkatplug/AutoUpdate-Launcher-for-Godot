@@ -1,4 +1,5 @@
 //! Test robot, absent from the final build: plays a scenario inside the window and photographs it.
+//! AUL_SUITE = scenario after an update.
 //! AUL_ESSAI = picture folder, AUL_SCENARIO = "wait:2;shot:name;click:x:y;type:abc;paste:abc;idle;do:…;end"
 use eframe::egui::{self, pos2, Pos2};
 use std::sync::{atomic::{AtomicBool, Ordering::Relaxed}, Arc};
@@ -16,7 +17,7 @@ pub struct Robot {
 impl Robot {
     pub fn lire() -> Option<Self> {
         let dossier = std::env::var_os("AUL_ESSAI")?.into();
-        let pas = std::env::var("AUL_SCENARIO").ok()?.split(';').map(str::to_string).collect();
+        let pas = std::env::var(if std::env::args().any(|a| a == "--apres-maj") { "AUL_SUITE" } else { "AUL_SCENARIO" }).ok()?.split(';').map(str::to_string).collect();
         Some(Self { dossier, pas, jusque: Instant::now(), photo: Default::default(), file: vec![], repos: 0 })
     }
 
