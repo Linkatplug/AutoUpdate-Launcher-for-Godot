@@ -1,0 +1,24 @@
+# Pushing a tag such as v1.0.0 tests, builds and publishes the kit.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  kit:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup update stable --no-self-update
+      - run: cargo test --locked
+      - shell: cmd
+        run: call build.cmd
+      - shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $f = "AutoUpdate-Launcher-for-Godot.exe"
+          Copy-Item "dist/AutoUpdate Launcher for Godot.exe" $f
+          gh release create $env:GITHUB_REF_NAME $f --verify-tag --title "AutoUpdate Launcher for Godot $($env:GITHUB_REF_NAME.TrimStart('v'))" --notes-file docs/release-notes.md

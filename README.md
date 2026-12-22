@@ -6,6 +6,8 @@ Make a launcher for your Godot game, send it to your friends once, and publish e
 
 You get a single `.exe` with your game's name, icon and picture. It installs the game, keeps it up to date and repairs damaged files. No server to run, nothing to code.
 
+**[Download the kit](https://github.com/Linkatplug/AutoUpdate-Launcher-for-Godot/releases/latest/download/AutoUpdate-Launcher-for-Godot.exe)** (one file, nothing to install)
+
 ![The kit, ready to publish an update](docs/publish.png)
 
 ## What you need
