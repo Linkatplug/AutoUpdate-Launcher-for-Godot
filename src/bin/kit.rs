@@ -132,6 +132,8 @@ struct Kit {
     notes: String,
     envoi: Option<Arc<Suivi>>,
     essai_auto: (Instant, Option<(u64, u64)>),
+    /// Godot has no export path yet
+    attend_export: bool,
     sur: Option<&'static str>,
     /// Older version waiting for a second click
     remettre: Option<u64>,
@@ -159,7 +161,7 @@ impl Kit {
         let mut s = Self {
             fond: t("fond", JEU), icone: t("icone", JEU), logo: t("logo", LOGO), dessins: t("icones", ICONES), base, projets, p: Projet::nouveau(), vue: Vue::Jeu, analyse: None, outils: Default::default(), cherche: false,
             occupe: false, erreur: None, info: None, aide: false, couleurs: vec![], bande: [20, 22, 32], depot: String::new(), cle_bonne: false, version: String::new(), notes: String::new(), envoi: None,
-            essai_auto: (Instant::now(), None), sur: None, remettre: None, copie: None, tx, rx, ctx,
+            essai_auto: (Instant::now(), None), attend_export: false, sur: None, remettre: None, copie: None, tx, rx, ctx,
             #[cfg(debug_assertions)]
             robot: robot::Robot::lire(),
             pref,
@@ -423,11 +425,16 @@ impl Kit {
         if !self.p.auto || !self.p.pret || self.envoi.is_some() || self.essai_auto.0.elapsed() < Duration::from_secs(2) {
             return;
         }
-        let Some(s) = self.analyse.as_ref().and_then(|a| a.modele.as_ref()).and_then(|m| m.sortie.clone()) else { return };
+        // read every time: Godot writes the path there when the user exports
+        let Some(s) = modele(&self.p.dossier).and_then(|m| m.sortie) else {
+            self.attend_export = true;
+            return self.essai_auto.0 = Instant::now();
+        };
+        self.attend_export = false;
         let e = empreinte_export(&s);
         let stable = e.is_some() && e == self.essai_auto.1;
         self.essai_auto = (Instant::now(), e);
-        if let Some(e) = e.filter(|e| stable && *e != self.p.export_vu) {
+        if let Some(e) = e.filter(|e| stable && e.0 > self.p.export_vu.0) {
             self.p.export_vu = e; // a refused export is not tried again and again
             self.garder();
             self.version = if version_sure(self.version.trim()) { self.version.trim().into() } else { self.proposer() };
@@ -1256,22 +1263,19 @@ impl Kit {
             ui.painter().rect_stroke(r.expand(4.0), 19, Stroke::new(2.0, ENCRE), StrokeKind::Inside);
         }
         ui.painter().text(pos2(X + 70.0, y + 2.0), Align2::LEFT_TOP, dit!("Publier dès que j'exporte dans Godot", "Publish whenever I export from Godot"), police(17.0, "fort"), ENCRE);
-        ui.painter().text(pos2(X + 70.0, y + 25.0), Align2::LEFT_TOP, if self.p.auto { dit!("Le kit surveille ton export tant qu'il est ouvert.", "The kit watches your export while it is open.") } else { dit!("Pratique quand tu enchaînes les essais.", "Handy when you make one build after another.") }, police(15.5, "texte"), DOUX);
+        ui.painter().text(pos2(X + 70.0, y + 25.0), Align2::LEFT_TOP, if self.p.auto && self.attend_export { dit!("J'attends. Dans Godot : Projet, Exporter, Exporter le projet.", "Waiting. In Godot: Project, Export, Export Project.") } else if self.p.auto { dit!("Le kit surveille ton export tant qu'il est ouvert.", "The kit watches your export while it is open.") } else { dit!("Pratique quand tu enchaînes les essais.", "Handy when you make one build after another.") }, police(15.5, "texte"), DOUX);
         if i.hovered() {
             ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
         }
         if i.clicked() {
             (self.erreur, self.info) = (None, None);
-            self.analyse = analyser(&self.p.dossier).ok();
-            match self.analyse.as_ref().and_then(|a| a.modele.as_ref()).and_then(|m| m.sortie.clone()) {
-                Some(s) => {
-                    self.p.auto ^= true;
-                    // an export made before now does not count
-                    self.p.export_vu = empreinte_export(&s).unwrap_or_default();
-                    self.garder();
-                }
-                None => self.erreur = Some(dit!("Exporte d'abord une fois ton jeu pour Windows depuis Godot : le kit saura quel fichier surveiller.", "First export your game for Windows once from Godot: the kit will then know which file to watch.")),
-            }
+            self.p.auto ^= true;
+            // an export made before now does not count
+            let maintenant = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64);
+            let sortie = modele(&self.p.dossier).and_then(|m| m.sortie);
+            self.attend_export = sortie.is_none();
+            self.p.export_vu = (maintenant, 0);
+            self.garder();
         }
     }
 

@@ -1,6 +1,6 @@
 """Local stand-in for GitHub: API, uploads, downloads with redirects and ranges.
 usage: python fake_github.py <port> <log> [cut]   ("cut": the first big upload is dropped halfway)"""
-import base64, http.server, itertools, json, re, sys, threading, urllib.parse
+import base64, http.server, itertools, json, os, re, sys, threading, urllib.parse
 PORT, LOG, CUT = int(sys.argv[1]), open(sys.argv[2], "a", buffering=1), "cut" in sys.argv
 ids, lock = itertools.count(1), threading.RLock()
 repos = {n: dict(readme=None, releases=[]) for n in ("Someone/lantern-game", "Someone/second-game")}
@@ -42,6 +42,7 @@ class H(http.server.BaseHTTPRequestHandler):
             return self.out(200, raw=a["data"])
         m = re.match(r"/web/([^/]+/[^/]+)/releases/(latest/download|download/([^/]+))/(.+)", path)
         if m:
+            if not m[3] and os.path.exists(sys.argv[2] + ".stale"): m = re.match(r"(/web/([^/]+/[^/]+)/releases/)()(.+)", path.replace("latest/download/", "")); m = {1: m[2], 3: "n1", 4: m[4]}  # GitHub stays behind for minutes
             l = [r for r in repos[m[1]]["releases"] if not r["draft"] and (r["tag"] == m[3] if m[3] else r["latest"])]
             a = [a for r in l for a in r["assets"] if a["name"] == m[4] and a["state"] == "uploaded"]
             return self.out(302, headers={"Location": f"http://127.0.0.1:{PORT}/stock/{m[1]}/{a[0]['id']}"}) if a else self.out(404)

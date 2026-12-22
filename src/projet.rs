@@ -102,6 +102,11 @@ impl Projet {
         base.join("travail").join(&self.jeu)
     }
 
+    /// Signed description of the last version published from this PC.
+    pub fn copie_version(&self, base: &Path) -> PathBuf {
+        self.dossier_kit(base).join("version.json")
+    }
+
     /// Finished launcher, kept to be sent by hand.
     pub fn lanceur_pret(&self, base: &Path) -> PathBuf {
         self.dossier_kit(base).join("launcher").join(&self.programme)

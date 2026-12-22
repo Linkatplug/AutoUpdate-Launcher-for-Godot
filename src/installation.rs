@@ -179,9 +179,20 @@ impl Depot {
         Ok((Manifeste::ouvrir(&o, &self.cle_publique, &self.jeu)?, o))
     }
 
-    /// Latest published version, whatever is installed.
+    /// Latest published version, whatever is installed. GitHub's "latest" address can stay several
+    /// minutes behind (or answer "nothing"), so the next numbers are then asked for directly.
     pub fn derniere(&self) -> Res<Trouvee> {
-        self.telecharger(&format!("{}/latest/download/{FICHIER_VERSION}", self.adresse))
+        let mut t = match self.telecharger(&format!("{}/latest/download/{FICHIER_VERSION}", self.adresse)) {
+            Err(e) if e == absente() => self.numero(self.etat().plus_haut.max(1))?,
+            r => r?,
+        };
+        while let Ok(suivante) = self.numero(t.0.numero + 1) {
+            if suivante.0.numero <= t.0.numero {
+                break;
+            }
+            t = suivante;
+        }
+        Ok(t)
     }
 
     pub fn numero(&self, n: u64) -> Res<Trouvee> {

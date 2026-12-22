@@ -125,12 +125,8 @@ pub fn publier(mut p: Projet, version: &str, notes: &str, source: Source, vide: 
 
     // 2. what is already online
     suivi.phase(PREPARER, 0);
-    let en_ligne = match public.derniere() {
-        Ok(t) => Some(t.0),
-        Err(e) if e == absente() => None,
-        Err(e) => return Err(e),
-    };
-    let publiees = gh.publiees()?;
+    let publiees = liste(&gh, p.numero, suivi)?;
+    let en_ligne = derniere_en_ligne(&public, &publiees, &p.copie_version(base), suivi)?;
     // leftovers of an interrupted publication
     for r in publiees.iter().filter(|r| r.brouillon && r.etiquette.strip_prefix('n').is_some_and(|n| n.parse::<u64>().is_ok())) {
         let _ = gh.retirer(r.id);
@@ -225,11 +221,56 @@ pub fn publier(mut p: Projet, version: &str, notes: &str, source: Source, vide: 
     p.envois.truncate(50);
     let l = p.lanceur_pret(base);
     let _ = std::fs::create_dir_all(l.parent().unwrap()).and_then(|_| std::fs::write(&l, &lanceur));
+    let _ = ecrire_dun_coup(&p.copie_version(base), &signe);
     p.garder(base)?;
     let _ = std::fs::remove_dir_all(travail.join("export"));
     suivi.phase(CONTROLE, 0);
     controler(&public, numero)?;
     Ok(p)
+}
+
+/// Number of a published version, once its description has arrived.
+fn numero_publie(r: &Publiee) -> Option<u64> {
+    let n = r.etiquette.strip_prefix('n')?.parse().ok()?;
+    (!r.brouillon && r.fichiers.iter().any(|f| f.0 == FICHIER_VERSION && f.3)).then_some(n)
+}
+
+fn patienter(suivi: &Suivi) -> Res<()> {
+    std::thread::sleep(std::time::Duration::from_secs(2));
+    suivi.continuer()
+}
+
+/// Everything on GitHub. The list can lag behind for a moment: wait for the last version we know of.
+fn liste(gh: &GitHub, connu: u64, suivi: &Suivi) -> Res<Vec<Publiee>> {
+    for _ in 0..4 {
+        let l = gh.publiees()?;
+        if l.iter().filter_map(numero_publie).max().unwrap_or(0) >= connu {
+            return Ok(l);
+        }
+        patienter(suivi)?;
+    }
+    gh.publiees() // the owner really deleted it
+}
+
+/// Latest version online, from the real list. GitHub's "latest" address may answer "nothing" for
+/// a few minutes after a publication: trusting it would send the whole game again.
+fn derniere_en_ligne(public: &Depot, publiees: &[Publiee], copie: &Path, suivi: &Suivi) -> Res<Option<Manifeste>> {
+    let n = publiees.iter().filter_map(numero_publie).max().unwrap_or(0);
+    let gardee = std::fs::read(copie).ok().and_then(|o| Manifeste::ouvrir(&o, &public.cle_publique, &public.jeu).ok());
+    if let Some(m) = gardee.filter(|m| m.numero == n || (m.numero > n && public.numero(m.numero).is_ok())) {
+        return Ok(Some(m));
+    }
+    if n == 0 {
+        return Ok(None);
+    }
+    for _ in 0..5 {
+        match public.numero(n) {
+            Ok(t) => return Ok(Some(t.0)),
+            Err(e) if e == absente() => patienter(suivi)?,
+            Err(e) => return Err(e),
+        }
+    }
+    Err(dit!("GitHub ne me laisse pas encore relire la version en ligne. Rien n'a été envoyé. Réessaie dans une minute.", "GitHub does not let me read the online version yet. Nothing was uploaded. Try again in a minute."))
 }
 
 /// The launcher has its own page, so its link never changes.
