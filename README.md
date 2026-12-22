@@ -20,7 +20,7 @@ You get a single `.exe` with your game's name, icon and picture. It installs the
 
 1. **Game.** Drop your Godot project folder. The kit finds the name, the icon and Godot itself.
 2. **Look.** Pick a background picture and a button color. The preview is the real launcher.
-3. **GitHub.** Choose who can play, then create a public repository for your builds.
+3. **GitHub.** Choose who can play, then where your builds go: a new public repository, or the one your game already has. The kit finds it on its own.
 4. **Key.** The kit opens the right GitHub page, already filled in, and shows you where to click.
 5. **Launcher.** One click exports the game, uploads it and builds your launcher. Copy the message and send it to your players.
 
@@ -37,6 +37,8 @@ The kit and the launcher open in English. Both can be switched to French.
 **Small updates stay small.** Only the parts of the game that changed are uploaded and downloaded. In our test project, a one-line script change was a 13 KB download for a 37 MB game.
 
 **"Only my friends" locks the game with a code.** The repository stays public, but the game files are encrypted, and all your friends use the same code. A friend can still pass the code on. You can change it: everyone then needs the new one for the next version, but the old code still opens the older versions.
+
+**You can use your game's own repository** if it is public. Your code and your README stay as they are; the kit only adds releases, named `n1`, `n2` and so on, plus one called `launcher`. If your code is private, create a separate public repository for the builds.
 
 **Windows may show a blue warning.** The launcher is not signed with a paid certificate, so SmartScreen may not know it. The message you send to your players explains what to click.
 

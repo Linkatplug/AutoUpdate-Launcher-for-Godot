@@ -67,6 +67,33 @@ pub fn analyser(dossier: &Path) -> Res<Analyse> {
     Ok(Analyse { nom, version: valeur(&t, "application", "config/version").unwrap_or_default(), godot, icone, modele: modele(dossier) })
 }
 
+/// GitHub repository of the project, read from its git settings: "owner/repo".
+pub fn depot_git(dossier: &Path) -> Option<String> {
+    let g = dossier.ancestors().map(|d| d.join(".git")).find(|g| g.exists())?;
+    let config = if g.is_dir() {
+        g.join("config")
+    } else {
+        // worktree: .git is a small file that points to the real folder
+        let t = std::fs::read_to_string(&g).ok()?;
+        let d = g.parent()?.join(t.trim().strip_prefix("gitdir:")?.trim());
+        let commun = std::fs::read_to_string(d.join("commondir")).map_or(d.clone(), |c| d.join(c.trim()));
+        commun.join("config")
+    };
+    let (mut ici, mut premier) = (String::new(), None);
+    for l in std::fs::read_to_string(config).ok()?.lines().map(str::trim) {
+        if l.starts_with('[') {
+            ici = l.into();
+        } else if let Some(u) = l.strip_prefix("url").and_then(|u| u.trim_start().strip_prefix('=')).filter(|u| ici.starts_with("[remote") && u.contains("github.com")) {
+            let d = crate::github::lire_depot(u);
+            if ici == "[remote \"origin\"]" {
+                return d;
+            }
+            premier = premier.or(d);
+        }
+    }
+    premier
+}
+
 /// Icon as PNG, JPEG or WebP bytes. For an SVG, uses the picture Godot already imported.
 fn lire_icone(dossier: &Path, i: &str) -> Option<Vec<u8>> {
     let r = dossier.join(i.strip_prefix("res://")?);
@@ -317,6 +344,10 @@ mod tests {
         creer_modele(&p).unwrap();
         assert_eq!(modele(&p).unwrap().nom, "Windows Desktop");
         assert!(std::fs::read_to_string(p.join("export_presets.cfg")).unwrap().contains("[preset.1]"));
+        assert_eq!(depot_git(&p), None);
+        std::fs::create_dir_all(d.join(".git")).unwrap();
+        std::fs::write(d.join(".git/config"), "[core]\n\tbare = false\n[remote \"fork\"]\n\turl = https://github.com/Other/fork.git\n[remote \"origin\"]\n\turl = https://me:secret@github.com/Moi/mon-jeu.git\n").unwrap();
+        assert_eq!(depot_git(&p).as_deref(), Some("Moi/mon-jeu"), "found from a sub-folder, without the password");
         std::fs::remove_dir_all(d).unwrap();
     }
 }

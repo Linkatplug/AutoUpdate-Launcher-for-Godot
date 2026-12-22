@@ -123,7 +123,7 @@ impl GitHub {
     pub fn depot_public(depot: &str) -> Res<String> {
         match Self::new(depot, "").appel("GET", &format!("/repos/{depot}"), None)? {
             (200, v) => Ok(v["full_name"].as_str().unwrap_or(depot).into()),
-            (404, _) => Err(dit!("Je ne trouve pas ce dépôt. Crée-le sur GitHub, et laisse-le sur « Public ».", "I cannot find this repository. Create it on GitHub and keep it “Public”.")),
+            (404, _) => Err(dit!("Je ne vois pas ce dépôt. S'il est privé, tes joueurs ne pourraient rien télécharger : crée un dépôt public rien que pour les versions.", "I cannot see this repository. If it is private, your players could not download anything: create a public one just for your versions.")),
             (n, v) => Err(Self::erreur(n, &v)),
         }
     }
@@ -152,6 +152,8 @@ impl GitHub {
             // a README written by the owner is never replaced
             200 if !String::from_utf8_lossy(&debase64(v["content"].as_str().unwrap_or(""))).contains(PRODUIT) => return Ok(false),
             200 => corps["sha"] = v["sha"].clone(),
+            // a repository that already holds a project is left as it is
+            404 if self.appel("GET", &format!("/repos/{}/contents/", self.depot), None)?.0 == 200 => return Ok(false),
             404 => {}
             n => return Err(Self::erreur(n, &v)),
         }

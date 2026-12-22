@@ -199,6 +199,12 @@ impl Kit {
 
     fn aller(&mut self, v: Vue) {
         (self.vue, self.erreur, self.info, self.aide, self.sur, self.remettre) = (v, None, None, false, None, None);
+        if v == Vue::Qui && self.depot.is_empty() {
+            if let Some(d) = depot_git(&self.p.dossier) {
+                self.info = Some(dit!("J'ai trouvé le dépôt de ton jeu. Tu peux le garder : ton code ne change pas, le kit y ajoute seulement tes versions.", "I found your game's repository. You can keep it: your code does not change, the kit only adds your versions."));
+                self.depot = d;
+            }
+        }
     }
 
     /// Resumes a game where its author left it.
@@ -572,6 +578,7 @@ impl Kit {
         if lien(ui, pos2(1082.0, 19.0), Align2::RIGHT_CENTER, if anglais() { "Français" } else { "English" }, 14.5, IVOIRE) {
             choisir_langue(anglais());
             self.pref.francais = !anglais();
+            (self.erreur, self.info) = (None, None);
             self.garder_pref();
         }
         for (k, x) in [(0, 1108.0), (1, 1154.0)] {
@@ -949,9 +956,11 @@ impl Kit {
             self.aide = true;
         }
         y += 64.0;
-        y = self.messages(ui, y);
-        if self.aide && self.erreur.is_none() {
-            bulle(ui, y, &dit!("Un dépôt, c'est un dossier sur GitHub. Clique sur **Créer sur GitHub**, laisse tout comme c'est, valide en bas de la page, puis copie l'adresse de la page ici.", "A repository is a folder on GitHub. Click **Create on GitHub**, leave everything as it is, confirm at the bottom of the page, then copy the page address here."), X + lq + 20.0);
+        // one thing at a time: the help takes the place of the message
+        if !self.aide || self.erreur.is_some() {
+            self.messages(ui, y);
+        } else {
+            bulle(ui, y, &dit!("Un dépôt, c'est un dossier sur GitHub. Clique sur **Créer sur GitHub**, laisse tout comme c'est, valide en bas de la page, puis copie l'adresse de la page ici. **Ton jeu a déjà un dépôt public ?** Colle son adresse.", "A repository is a folder on GitHub. Click **Create on GitHub**, leave everything as it is, confirm at the bottom of the page, then copy the page address here. **Does your game already have a public repository?** Paste its address."), X + lq + 20.0);
         }
         self.retour(ui, Vue::Look);
         let d = lire_depot(&self.depot);

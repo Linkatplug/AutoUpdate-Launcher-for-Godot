@@ -4,6 +4,8 @@ import base64, http.server, itertools, json, os, re, sys, threading, urllib.pars
 PORT, LOG, CUT = int(sys.argv[1]), open(sys.argv[2], "a", buffering=1), "cut" in sys.argv
 ids, lock = itertools.count(1), threading.RLock()
 repos = {n: dict(readme=None, releases=[]) for n in ("Someone/lantern-game", "Someone/second-game")}
+repos["Someone/my-game"] = dict(readme=b"# My own page", releases=[])
+repos["Someone/no-readme"] = dict(readme=None, code=True, releases=[])
 WRITE, READ = "github_pat_good", "github_pat_readonly"
 state = dict(cut=CUT, bytes=0)
 
@@ -55,6 +57,7 @@ class H(http.server.BaseHTTPRequestHandler):
         d, rest, c = repos[real], m[3] or "", self.command
         if c != "GET" and tok != WRITE: return self.out(403, dict(message="Resource not accessible by personal access token"))
         if rest == "": return self.out(200, dict(full_name=real, private=False))
+        if rest == "/contents/": return self.out(200, []) if d["readme"] or d.get("code") else self.out(404, dict(message="This repository is empty."))
         if rest == "/contents/README.md":
             if c == "GET": return self.out(200, dict(content=base64.encodebytes(d["readme"]).decode(), sha=str(hash(d["readme"])))) if d["readme"] else self.out(404, dict(message="This repository is empty."))
             j = json.loads(body)
@@ -64,7 +67,7 @@ class H(http.server.BaseHTTPRequestHandler):
             if c == "GET":
                 l = [r for r in d["releases"] if tok == WRITE or not r["draft"]][::-1]; p = int(q.get("page", 1))
                 return self.out(200, [self.rel(r) for r in l[(p - 1) * 100:p * 100]])
-            if not d["readme"]: return self.out(422, dict(message="Repository is empty."))
+            if not d["readme"] and not d.get("code"): return self.out(422, dict(message="Repository is empty."))
             j = json.loads(body); r = dict(id=next(ids), tag=j["tag_name"], name=j.get("name"), body=j.get("body"), draft=j["draft"], latest=False, assets=[])
             d["releases"].append(r); return self.out(201, self.rel(r))
         g = re.match(r"/releases/assets/(\d+)$", rest)
