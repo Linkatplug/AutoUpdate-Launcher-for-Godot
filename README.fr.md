@@ -11,7 +11,7 @@ Fabrique un launcher pour ton jeu Godot, envoie-le une seule fois à tes potes, 
 
 Tu obtiens un seul `.exe`, avec le nom, l'icône et l'image de ton jeu. Il installe le jeu, le garde à jour et répare les fichiers abîmés. Pas de serveur à faire tourner, rien à coder.
 
-**[Télécharger le kit](https://github.com/Linkatplug/AutoUpdate-Launcher-for-Godot/releases/latest/download/AutoUpdate-Launcher-for-Godot.exe)** (un seul fichier, rien à installer)
+**[Télécharger la version 1.0.5](https://github.com/Linkatplug/AutoUpdate-Launcher-for-Godot/releases/download/v1.0.5/AutoUpdate-Launcher-for-Godot-1.0.5.exe)** (un seul fichier, rien à installer)
 
 Le kit s'ouvre en anglais : clique sur **Français**, en haut de la fenêtre.
 
@@ -135,7 +135,7 @@ Ensuite, ouvre le kit et glisse le dossier de ton jeu : les deux images sont dé
 
 ## Le compiler toi-même
 
-Installe [Rust](https://rustup.rs), puis lance `build.cmd`. Le résultat est `dist\AutoUpdate Launcher for Godot.exe`.
+Installe [Rust](https://rustup.rs), puis lance `build.cmd`. Le résultat est `dist\AutoUpdate-Launcher-for-Godot-<version>.exe`.
 
 | Où | Quoi |
 |---|---|

@@ -9,7 +9,7 @@ repos["Someone/secret-game"] = dict(readme=b"x", private=True, releases=[])
 repos["Someone/no-readme"] = dict(readme=None, code=True, releases=[])
 # update of the kit itself: put a finished kit in "<log>.kit"
 if os.path.exists(sys.argv[2] + ".kit"):
-    kit = dict(id=next(ids), name="AutoUpdate-Launcher-for-Godot.exe", data=open(sys.argv[2] + ".kit", "rb").read(), state="uploaded")
+    kit = dict(id=next(ids), name="AutoUpdate-Launcher-for-Godot-9.0.0.exe", data=open(sys.argv[2] + ".kit", "rb").read(), state="uploaded")
     repos["Linkatplug/AutoUpdate-Launcher-for-Godot"] = dict(readme=b"x", releases=[dict(id=next(ids), tag="v9.0.0", name="9", body="", draft=False, latest=True, assets=[kit])])
 WRITE, READ = "github_pat_good", "github_pat_readonly"
 state = dict(cut=CUT, bytes=0)

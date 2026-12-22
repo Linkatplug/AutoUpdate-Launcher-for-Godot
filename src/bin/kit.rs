@@ -262,8 +262,8 @@ impl Kit {
         };
         let r = r.and_then(|o| {
             let ici = std::env::current_exe().map_err(|e| e.to_string())?;
-            maj::remplacer(&ici, &o)?;
-            maj::relancer(&ici)
+            let neuf = maj::remplacer(&ici, &o, &n.version)?;
+            maj::relancer(&ici, &neuf)
         });
         match r {
             Ok(()) => self.ctx.send_viewport_cmd(egui::ViewportCommand::Close),

@@ -1,6 +1,6 @@
 [package]
 name = "autoupdate-launcher"
-version = "1.0.4"
+version = "1.0.5"
 edition = "2021"
 publish = false
 license = "GPL-3.0-only"
@@ -21,7 +21,7 @@ path = "src/bin/kit.rs"
 name = "lanceur"
 path = "src/bin/lanceur.rs"
 
-# Builds "AutoUpdate Launcher for Godot.exe"
+# Puts the finished kit together
 [[bin]]
 name = "assembler"
 path = "src/bin/assembler.rs"

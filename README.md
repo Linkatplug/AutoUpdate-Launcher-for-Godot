@@ -11,7 +11,7 @@ Make a launcher for your Godot game, send it to your friends once, and publish e
 
 You get a single `.exe` with your game's name, icon and picture. It installs the game, keeps it up to date and repairs damaged files. No server to run, nothing to code.
 
-**[Download the kit](https://github.com/Linkatplug/AutoUpdate-Launcher-for-Godot/releases/latest/download/AutoUpdate-Launcher-for-Godot.exe)** (one file, nothing to install)
+**[Download version 1.0.5](https://github.com/Linkatplug/AutoUpdate-Launcher-for-Godot/releases/download/v1.0.5/AutoUpdate-Launcher-for-Godot-1.0.5.exe)** (one file, nothing to install)
 
 ![The kit, ready to publish an update](docs/publish.png)
 
@@ -130,7 +130,7 @@ Then open the kit and drop your game folder: both pictures are already in place.
 
 ## Build it yourself
 
-Install [Rust](https://rustup.rs), then run `build.cmd`. The result is `dist\AutoUpdate Launcher for Godot.exe`.
+Install [Rust](https://rustup.rs), then run `build.cmd`. The result is `dist\AutoUpdate-Launcher-for-Godot-<version>.exe`.
 
 | Where | What |
 |---|---|

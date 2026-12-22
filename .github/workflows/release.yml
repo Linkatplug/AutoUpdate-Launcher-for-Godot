@@ -15,6 +15,10 @@ jobs:
       # the kit compares this number with the tag to know whether it is up to date
       - shell: pwsh
         run: if ("v" + (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages[0].version -ne $env:GITHUB_REF_NAME) { throw "The tag and Cargo.toml do not match" }
+      - shell: pwsh
+        run: |
+          $f = "$env:GITHUB_REF_NAME/AutoUpdate-Launcher-for-Godot-$($env:GITHUB_REF_NAME.TrimStart('v')).exe"
+          foreach ($p in "README.md", "README.fr.md") { if (!(Get-Content -Raw $p).Contains($f)) { throw "$p does not link to $f" } }
       - run: cargo test --locked
       - shell: cmd
         run: call build.cmd
@@ -22,6 +26,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $f = "AutoUpdate-Launcher-for-Godot.exe"
-          Copy-Item "dist/AutoUpdate Launcher for Godot.exe" $f
-          gh release create $env:GITHUB_REF_NAME $f --verify-tag --title "AutoUpdate Launcher for Godot $($env:GITHUB_REF_NAME.TrimStart('v'))" --notes-file docs/release-notes.md
+          $v = $env:GITHUB_REF_NAME.TrimStart('v')
+          $f = @("dist/AutoUpdate-Launcher-for-Godot-$v.exe")
+          if ($v -eq "1.0.5") {
+            # kits 1.0.3 and 1.0.4 update themselves from a file without a number
+            Copy-Item $f[0] "AutoUpdate-Launcher-for-Godot.exe"
+            $f += "AutoUpdate-Launcher-for-Godot.exe#Same file, for the update button of 1.0.3 and 1.0.4"
+          }
+          gh release create $env:GITHUB_REF_NAME $f --verify-tag --title "AutoUpdate Launcher for Godot $v" --notes-file docs/release-notes.md
