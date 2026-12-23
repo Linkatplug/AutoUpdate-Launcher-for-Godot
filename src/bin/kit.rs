@@ -47,6 +47,7 @@ enum Vue {
     EnLigne,
     Tableau,
     Reglages,
+    Inviter,
     Supprimer,
 }
 
@@ -156,8 +157,8 @@ struct Kit {
     /// Game shown on the left of the home page: the last one pointed at
     montre: String,
     defile: f32,
-    /// Where "Keep this game" goes back to
-    avant_supprimer: Vue,
+    /// Where the invitation and "Keep this game" go back to
+    origine: Vue,
     vue: Vue,
     analyse: Option<Analyse>,
     details: Option<Details>,
@@ -188,7 +189,10 @@ struct Kit {
     sur: Option<&'static str>,
     /// Older version waiting for a second click
     remettre: Option<u64>,
-    copie: Option<Instant>,
+    /// What was just copied
+    copie: Option<(&'static str, Instant)>,
+    /// The invitation only works after the next version
+    en_attente: bool,
     /// Apart from the messages: it does not belong to a game
     maj: Arc<Mutex<Maj>>,
     tx: mpsc::Sender<Msg>,
@@ -212,13 +216,17 @@ impl Kit {
         let t = |n: &str, o: &[u8]| texture(&ctx, n, o).expect("picture");
         let projets = Projet::tous(&base);
         let mut s = Self {
-            fond: t("fond", JEU), icone: t("icone", JEU), logo: t("logo", LOGO), dessins: t("icones", ICONES), base, projets, p: Projet::nouveau(), avant: String::new(), vitrines: vec![], montre: String::new(), defile: 0.0, avant_supprimer: Vue::Accueil, vue: Vue::Jeu, analyse: None, details: None, outils: Default::default(), cherche: false,
+            fond: t("fond", JEU), icone: t("icone", JEU), logo: t("logo", LOGO), dessins: t("icones", ICONES), base, projets, p: Projet::nouveau(), avant: String::new(), vitrines: vec![], montre: String::new(), defile: 0.0, origine: Vue::Accueil, vue: Vue::Jeu, analyse: None, details: None, outils: Default::default(), cherche: false,
             occupe: false, erreur: None, info: None, aide: false, couleurs: vec![], bande: [20, 22, 32], depot: String::new(), depot_jeu: None, avec_jeu: None, cle_bonne: false, version: String::new(), notes: String::new(), envoi: None,
-            essai_auto: (Instant::now(), None), attend_export: false, sur: None, remettre: None, copie: None, maj: Default::default(), tx, rx, ctx,
+            essai_auto: (Instant::now(), None), attend_export: false, sur: None, remettre: None, copie: None, en_attente: false, maj: Default::default(), tx, rx, ctx,
             #[cfg(debug_assertions)]
             robot: robot::Robot::lire(),
             pref,
         };
+        #[cfg(debug_assertions)]
+        if s.robot.is_some() {
+            s.ctx.add_plugin(robot::PressePapiers);
+        }
         let i = s.projets.iter().position(|p| p.jeu == s.pref.jeu).unwrap_or(0);
         match s.projets.get(i).cloned() {
             // ready behind the home page: "publish when I export" keeps watching the last game
@@ -302,6 +310,9 @@ impl Kit {
             self.preparer_vitrines();
         }
         (self.vue, self.erreur, self.info, self.aide, self.sur, self.remettre) = (v, None, None, false, None, None);
+        if matches!(v, Vue::Reglages | Vue::Inviter) {
+            self.en_attente = self.p.invitation_en_attente(&self.base);
+        }
         if v == Vue::Ou {
             let d = depot_git(&self.p.dossier);
             if d.as_ref() != self.depot_jeu.as_ref().map(|j| &j.0) {
@@ -718,6 +729,23 @@ fn bloc(ui: &Ui, x: f32, y: f32, l: f32, t: &str, f: FontId, c: Color32) -> f32 
     let h = g.size().y;
     ui.painter().galley(pos2(x, y), g, c);
     y + h
+}
+
+/// Text that the mouse can select, for those who prefer Ctrl+C.
+fn choisissable(ui: &mut Ui, r: Rect, j: egui::text::LayoutJob) {
+    ui.scope_builder(egui::UiBuilder::new().max_rect(r).layout(egui::Layout::top_down(egui::Align::Min)), |ui| ui.add(egui::Label::new(j).selectable(true).wrap()));
+}
+
+/// The code, read only: one click selects all of it, never half.
+fn code_choisissable(ui: &mut Ui, r: Rect, mut code: &str, f: FontId) {
+    let e = ui.put(r, egui::TextEdit::singleline(&mut code).id_salt(("code", r.min.y as i32)).font(f).text_color(ENCRE).frame(egui::Frame::NONE).desired_width(r.width()).align(Align2::LEFT_CENTER));
+    if e.clicked() || e.double_clicked() || e.triple_clicked() {
+        if let Some(mut s) = egui::TextEdit::load_state(ui.ctx(), e.id) {
+            let tout = egui::text::CCursorRange::two(egui::text::CCursor::new(0), egui::text::CCursor::new(code.chars().count()));
+            s.cursor.set_char_range(Some(tout));
+            s.store(ui.ctx(), e.id);
+        }
+    }
 }
 
 fn etiquette_champ(ui: &Ui, x: f32, y: f32, t: &str) -> f32 {
@@ -1511,18 +1539,70 @@ impl Kit {
         self.retour(ui, if self.pret_a_exporter() { Vue::Cle } else { Vue::Jeu });
     }
 
-    fn copier(&mut self, ui: &Ui) {
-        ui.ctx().copy_text(self.p.message());
-        self.copie = Some(Instant::now());
+    fn copier(&mut self, ui: &Ui, quoi: &'static str) {
+        ui.ctx().copy_text(if quoi == "code" { self.p.code.clone() } else { self.p.message() });
+        self.copie = Some((quoi, Instant::now()));
     }
 
-    fn bouton_copier(&mut self, ui: &mut Ui, r: Rect, genre: Genre) {
-        let fait = self.copie.is_some_and(|c| c.elapsed() < Duration::from_secs(3));
-        if bouton(ui, r, &if fait { dit!("Copié !", "Copied!") } else { dit!("Copier le message", "Copy the message") }, 18.0, genre, true, &plein()) {
-            self.copier(ui);
+    /// Label of a copy button: says "Copied!" for a moment.
+    fn dire_copie(&self, ui: &Ui, quoi: &str, t: String) -> String {
+        if !self.copie.is_some_and(|c| c.0 == quoi && c.1.elapsed() < Duration::from_secs(3)) {
+            return t;
         }
-        if fait {
-            ui.ctx().request_repaint_after(Duration::from_millis(500));
+        ui.ctx().request_repaint_after(Duration::from_millis(500));
+        dit!("Copié !", "Copied!")
+    }
+
+    /// The message for the players, always written from the current link and code.
+    fn invitation(&mut self, ui: &mut Ui, y: f32) -> f32 {
+        let j = gras(&self.p.message(), 15.5, ENCRE, L - 40.0);
+        let h = ui.painter().layout_job(j.clone()).size().y;
+        let r = boite(X, y, L, h + 30.0);
+        ui.painter().rect_filled(r, egui::CornerRadius { nw: 4, ne: 16, sw: 16, se: 16 }, Color32::from_rgb(0xe6, 0xef, 0xe9));
+        choisissable(ui, boite(X + 20.0, y + 15.0, L - 40.0, h), j);
+        let y = r.max.y + 16.0;
+        let t = self.dire_copie(ui, "message", dit!("Copier le message", "Copy the message"));
+        if bouton(ui, boite(X, y, 230.0, 52.0), &t, 18.0, Genre::Plein, true, &plein()) {
+            self.copier(ui, "message");
+        }
+        if bouton(ui, boite(X + 246.0, y, 230.0, 52.0), &dit!("Voir le fichier", "Show the file"), 18.0, Genre::Contour, true, &plein()) {
+            montrer_fichier(&self.p.lanceur_pret(&self.base));
+        }
+        y + 52.0
+    }
+
+    fn vue_inviter(&mut self, ui: &mut Ui) {
+        if self.envoi.is_some() {
+            return self.aller(Vue::Tableau); // an automatic publication has just started
+        }
+        self.tapis(ui, &dit!("Le launcher de ce jeu", "This game's launcher"));
+        self.apercu(ui, "", self.p.envois.first().map_or("0.1.0", |e| e.version.as_str()), false);
+        fiche_de(ui, &self.p);
+        let y = bloc(ui, X, 66.0, L, &dit!("Inviter un joueur", "Invite a player"), police(38.0, "titre"), ENCRE);
+        let mut y = para(ui, X, y + 4.0, L, &dit!("Pour un nouveau joueur, ou pour quelqu'un qui a perdu le message.", "For a new player, or for someone who lost the message."), 17.0, DOUX) + 14.0;
+        if self.en_attente {
+            y = avis(ui, X, y, L, &self.dire_attente(), true) + 14.0;
+        }
+        y = self.invitation(ui, y) + 22.0;
+        if self.p.potes {
+            ui.painter().hline(X..=X + L, y, Stroke::new(1.0, FILET));
+            ui.painter().text(pos2(X, y + 14.0), Align2::LEFT_TOP, dit!("Juste le code", "Just the code"), police(18.5, "demi"), ENCRE);
+            code_choisissable(ui, boite(X, y + 38.0, 260.0, 26.0), &self.p.code, police(18.0, "fort"));
+            let t = self.dire_copie(ui, "code", dit!("Copier le code", "Copy the code"));
+            if bouton(ui, boite(X + L - 166.0, y + 18.0, 166.0, 44.0), &t, 16.0, Genre::Contour, true, &plein()) {
+                self.copier(ui, "code");
+            }
+        }
+        if lien(ui, pos2(X, PIED + 40.0), Align2::LEFT_CENTER, &dit!("Retour", "Back"), 17.0, DOUX) || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+            self.aller(self.origine);
+        }
+    }
+
+    fn dire_attente(&self) -> String {
+        if self.p.potes {
+            dit!("Ce code ne marche pas encore. Publie d'abord une version, puis envoie-le.", "This code does not work yet. Publish a version first, then send it.")
+        } else {
+            dit!("Le jeu demande encore un code. Il s'ouvre à tout le monde à ta prochaine publication.", "The game still asks for a code. It opens to everyone with your next version.")
         }
     }
 
@@ -1537,15 +1617,7 @@ impl Kit {
         if self.erreur.is_some() {
             y = self.messages(ui, y) + 12.0;
         }
-        let g = ui.painter().layout_job(gras(&self.p.message(), 15.5, ENCRE, L - 40.0));
-        let r = boite(X, y, L, g.size().y + 30.0);
-        ui.painter().rect_filled(r, egui::CornerRadius { nw: 4, ne: 16, sw: 16, se: 16 }, Color32::from_rgb(0xe6, 0xef, 0xe9));
-        ui.painter().galley(r.min + vec2(20.0, 15.0), g, ENCRE);
-        y = r.max.y + 16.0;
-        self.bouton_copier(ui, boite(X, y, 230.0, 52.0), Genre::Plein);
-        if bouton(ui, boite(X + 246.0, y, 230.0, 52.0), &dit!("Voir le fichier", "Show the file"), 18.0, Genre::Contour, true, &plein()) {
-            montrer_fichier(&self.p.lanceur_pret(&self.base));
-        }
+        self.invitation(ui, y);
         if bouton(ui, boite(X + L - 190.0, PIED + 4.0, 190.0, 52.0), &dit!("Terminer", "Finish"), 19.0, Genre::Contour, true, &plein()) {
             self.aller(Vue::Tableau);
         }
@@ -1586,8 +1658,12 @@ impl Kit {
         // right side
         ui.painter().image(self.icone.id(), boite(X, 64.0, 48.0, 48.0), ENTIER, Color32::WHITE);
         ui.painter().text(pos2(X + 62.0, 66.0), Align2::LEFT_TOP, couper(&self.p.nom, 24), police(20.0, "demi"), ENCRE);
-        ui.painter().text(pos2(X + 62.0, 92.0), Align2::LEFT_TOP, if self.p.potes { dit!("Seulement mes potes", "Only my friends") } else { dit!("Tout le monde", "Everyone") }, police(15.5, "texte"), DOUX);
+        let qui = ui.painter().text(pos2(X + 62.0, 92.0), Align2::LEFT_TOP, if self.p.potes { dit!("Seulement mes potes", "Only my friends") } else { dit!("Tout le monde", "Everyone") }, police(15.5, "texte"), DOUX);
         if self.envoi.is_none() {
+            if lien(ui, pos2(qui.max.x + 14.0, qui.center().y), Align2::LEFT_CENTER, &dit!("Inviter", "Invite"), 15.5, ENCRE) {
+                self.origine = Vue::Tableau;
+                return self.aller(Vue::Inviter);
+            }
             if lien(ui, pos2(X + L, 88.0), Align2::RIGHT_CENTER, &dit!("Réglages", "Settings"), 17.0, DOUX) {
                 return self.aller(Vue::Reglages);
             }
@@ -1738,7 +1814,7 @@ impl Kit {
         if let Some((p, v)) = choix {
             self.choisir_jeu(p);
             if let Some(v) = v {
-                self.avant_supprimer = Vue::Accueil;
+                self.origine = Vue::Accueil;
                 self.aller(v);
             }
         }
@@ -1762,7 +1838,7 @@ impl Kit {
         }
         self.messages(ui, y);
         if lien(ui, pos2(X, PIED + 26.0), Align2::LEFT_CENTER, &dit!("Garder ce jeu", "Keep this game"), 17.0, DOUX) || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
-            return self.aller(self.avant_supprimer);
+            return self.aller(self.origine);
         }
         let rouge = Teintes { fond: ROUGE, encre: Color32::WHITE, ..plein() };
         if bouton(ui, boite(X + L - 190.0, PIED, 190.0, 52.0), &dit!("Supprimer", "Delete"), 19.0, Genre::Plein, true, &rouge) {
@@ -1815,36 +1891,50 @@ impl Kit {
         }
         if self.p.potes {
             let sur = self.sur == Some("code");
-            let d = if sur { dit!("Tous devront entrer le nouveau code.", "Everyone will have to enter the new code.") } else { self.p.code.clone() };
+            let d = if sur { dit!("Tous devront entrer le nouveau code.", "Everyone will have to enter the new code.") } else { String::new() };
             let (oui, non, neuf) = (dit!("Changer le code", "Change the code"), dit!("Annuler", "Cancel"), dit!("Nouveau code", "New code"));
-            let b: &[(&str, f32)] = if sur { &[(&oui, 156.0), (&non, 100.0)] } else { &[(&neuf, 142.0)] };
+            let copier = self.dire_copie(ui, "code", dit!("Copier", "Copy"));
+            // a double click on "New code" ends on "Cancel"
+            let b: &[(&str, f32)] = if sur { &[(&oui, 156.0), (&non, 142.0)] } else { &[(&copier, 100.0), (&neuf, 142.0)] };
+            if !sur {
+                code_choisissable(ui, boite(X, y + 33.0, 260.0, 22.0), &self.p.code, police(15.5, "texte"));
+            }
             match (ligne(ui, &mut y, &dit!("Code d'invitation", "Invitation code"), &d, b), sur) {
-                (Some(0), false) => self.sur = Some("code"),
-                (Some(1), true) => self.sur = None, // under the pointer: a double click changes nothing
+                (Some(0), false) => self.copier(ui, "code"),
+                (Some(1), false) => self.sur = Some("code"),
+                (Some(1), true) => self.sur = None,
                 (Some(_), _) => {
                     (self.sur, self.p.code) = (None, nouveau_code());
+                    self.copie = None; // what was copied is the old code
                     self.garder();
+                    self.en_attente = self.p.invitation_en_attente(&self.base);
                     self.info = Some(dit!("Nouveau code prêt. Il s'applique à la prochaine publication.", "New code ready. It applies to your next version."));
                 }
                 _ => {}
             }
         }
-        let fait = self.copie.is_some_and(|c| c.elapsed() < Duration::from_secs(3));
-        match ligne(ui, &mut y, "Launcher", &dit!("À envoyer aux joueurs", "To send to your players"), &[(&if fait { dit!("Copié !", "Copied!") } else { dit!("Copier le message", "Copy message") }, 170.0), (&dit!("Le fichier", "The file"), 112.0)]) {
-            Some(0) => self.copier(ui),
-            Some(_) => montrer_fichier(&self.p.lanceur_pret(&self.base)),
+        let copier = self.dire_copie(ui, "message", dit!("Copier", "Copy"));
+        match ligne(ui, &mut y, &dit!("Message d'invitation", "Invitation message"), &if self.p.potes { dit!("Le lien, les étapes et le code", "The link, the steps and the code") } else { dit!("Le lien et les étapes", "The link and the steps") }, &[(&copier, 100.0), (&dit!("Voir", "View"), 142.0)]) {
+            Some(0) => self.copier(ui, "message"),
+            Some(_) => {
+                self.origine = Vue::Reglages;
+                return self.aller(Vue::Inviter);
+            }
             None => {}
         }
         if ligne(ui, &mut y, &dit!("Copie de secours", "Backup"), &if self.p.sauvegarde { dit!("Faite. Garde-la pour toi.", "Done. Keep it to yourself.") } else { dit!("Sans elle, impossible de publier depuis un autre PC.", "Without it, you cannot publish from another PC.") }, &[(&dit!("Enregistrer", "Save"), 128.0)]).is_some() {
             self.sauvegarder();
         }
         if ligne(ui, &mut y, &dit!("Supprimer ce jeu", "Delete this game"), &dit!("Du kit seulement, pas de ton PC.", "From the kit only, not from your PC."), &[(&dit!("Supprimer", "Delete"), 124.0)]).is_some() {
-            self.avant_supprimer = Vue::Reglages;
+            self.origine = Vue::Reglages;
             return self.aller(Vue::Supprimer);
         }
         if lien(ui, pos2(X + L, 92.0), Align2::RIGHT_CENTER, &dit!("Retour", "Back"), 18.0, DOUX) || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
             self.garder();
             return self.aller(Vue::Tableau);
+        }
+        if self.en_attente && self.erreur.is_none() && self.info.is_none() {
+            avis(ui, X, y + 6.0, L, &self.dire_attente(), true);
         }
         self.messages(ui, y + 6.0);
     }
@@ -1913,6 +2003,7 @@ impl eframe::App for Kit {
             Vue::EnLigne => self.vue_en_ligne(ui),
             Vue::Tableau => self.vue_tableau(ui),
             Vue::Reglages => self.vue_reglages(ui),
+            Vue::Inviter => self.vue_inviter(ui),
             Vue::Supprimer => self.vue_supprimer(ui),
         }
         self.barre(ui);
@@ -1933,7 +2024,7 @@ impl Kit {
             "backup" => { let r = self.p.sauvegarder(std::path::Path::new(v)); let _ = self.tx.send(Msg::Sauvegarde(r)); }
             "restore" => { let _ = self.tx.send(Msg::Restaure(Box::new(Projet::restaurer(std::path::Path::new(v))))); }
             "lang" => choisir_langue(v == "fr"),
-            "view" => self.aller(match v { "home" => Vue::Accueil, "look" => Vue::Look, "who" => Vue::Qui, "where" => Vue::Ou, "key" => Vue::Cle, "send" => Vue::Envoi, "online" => Vue::EnLigne, "settings" => Vue::Reglages, "game" => Vue::Jeu, _ => Vue::Tableau }),
+            "view" => self.aller(match v { "home" => Vue::Accueil, "look" => Vue::Look, "who" => Vue::Qui, "where" => Vue::Ou, "key" => Vue::Cle, "send" => Vue::Envoi, "online" => Vue::EnLigne, "settings" => Vue::Reglages, "invite" => Vue::Inviter, "game" => Vue::Jeu, _ => Vue::Tableau }),
             _ => {}
         }
     }

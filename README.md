@@ -11,7 +11,7 @@ Make a launcher for your Godot game, send it to your friends once, and publish e
 
 You get a single `.exe` with your game's name, icon and picture. It installs the game, keeps it up to date and repairs damaged files. No server to run, nothing to code.
 
-**[Download version 1.0.5](https://github.com/Linkatplug/AutoUpdate-Launcher-for-Godot/releases/download/v1.0.5/AutoUpdate-Launcher-for-Godot-1.0.5.exe)** (one file, nothing to install)
+**[Download version 1.0.6](https://github.com/Linkatplug/AutoUpdate-Launcher-for-Godot/releases/download/v1.0.6/AutoUpdate-Launcher-for-Godot-1.0.6.exe)** (one file, nothing to install)
 
 ![The kit, ready to publish an update](docs/publish.png)
 
@@ -107,6 +107,8 @@ Then open the kit and drop your game folder: both pictures are already in place.
 **Small updates stay small.** Only the parts of the game that changed are uploaded and downloaded. In our test project, a one-line script change was a 13 KB download for a 37 MB game.
 
 **"Only my friends" locks the game with a code.** The repository stays public, but the game files are encrypted, and all your friends use the same code. A friend can still pass the code on. You can change it: everyone then needs the new one for the next version, but the old code still opens the older versions.
+
+**A player lost the invitation?** Click **Invite**, under the game's name. The kit writes the message again with the current link and code, and you can copy all of it or just the code.
 
 **You can use your game's own repository** if it is public. Your code and your README stay as they are; the kit only adds releases, named `n1`, `n2` and so on, plus one called `launcher`. If your code is private, create a separate public repository for the builds.
 

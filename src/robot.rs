@@ -1,6 +1,6 @@
 //! Test robot, absent from the final build: plays a scenario inside the window and photographs it.
 //! AUL_SUITE = scenario after an update.
-//! AUL_ESSAI = picture folder, AUL_SCENARIO = "wait:2;shot:name;click:x:y;type:abc;paste:abc;idle;do:…;end"
+//! AUL_ESSAI = picture folder, AUL_SCENARIO = "wait:2;shot:name;click:x:y;triple:x:y;copy;type:abc;paste:abc;idle;do:…;end"
 use eframe::egui::{self, pos2, Pos2};
 use std::sync::{atomic::{AtomicBool, Ordering::Relaxed}, Arc};
 use std::time::{Duration, Instant};
@@ -61,6 +61,13 @@ impl Robot {
                     return None;
                 }
             }
+            // a whole line, then Ctrl+C
+            "triple" => {
+                for pressed in [true, false, true, false, true, false] {
+                    self.file.extend([egui::Event::PointerMoved(point()), egui::Event::PointerButton { pos: point(), button: egui::PointerButton::Primary, pressed, modifiers: Default::default() }]);
+                }
+            }
+            "copy" => self.file.push(egui::Event::Copy),
             "type" => self.file.push(egui::Event::Text(p["type:".len()..].into())),
             "paste" => self.file.push(egui::Event::Paste(p["paste:".len()..].replace('|', "\n"))),
             "do" => {
@@ -78,6 +85,24 @@ impl Robot {
         // the real mouse must not disturb the test
         i.events.retain(|e| !matches!(e, egui::Event::PointerMoved(_) | egui::Event::PointerGone | egui::Event::PointerButton { .. } | egui::Event::MouseMoved(_)));
         i.events.append(&mut self.file);
+    }
+}
+
+/// What the kit copies goes to "copied.txt", never to the clipboard of the person at the PC.
+pub struct PressePapiers;
+
+impl egui::Plugin for PressePapiers {
+    fn debug_name(&self) -> &'static str {
+        "test clipboard"
+    }
+
+    fn output_hook(&mut self, _: &egui::Context, o: &mut egui::FullOutput) {
+        o.platform_output.commands.retain(|c| {
+            let egui::OutputCommand::CopyText(t) = c else { return true };
+            let f = std::path::PathBuf::from(std::env::var_os("AUL_ESSAI").unwrap()).join("copied.txt");
+            let _ = std::fs::write(&f, format!("{}[{t}]\n", std::fs::read_to_string(&f).unwrap_or_default()));
+            false
+        });
     }
 }
 

@@ -11,7 +11,7 @@ Fabrique un launcher pour ton jeu Godot, envoie-le une seule fois à tes potes, 
 
 Tu obtiens un seul `.exe`, avec le nom, l'icône et l'image de ton jeu. Il installe le jeu, le garde à jour et répare les fichiers abîmés. Pas de serveur à faire tourner, rien à coder.
 
-**[Télécharger la version 1.0.5](https://github.com/Linkatplug/AutoUpdate-Launcher-for-Godot/releases/download/v1.0.5/AutoUpdate-Launcher-for-Godot-1.0.5.exe)** (un seul fichier, rien à installer)
+**[Télécharger la version 1.0.6](https://github.com/Linkatplug/AutoUpdate-Launcher-for-Godot/releases/download/v1.0.6/AutoUpdate-Launcher-for-Godot-1.0.6.exe)** (un seul fichier, rien à installer)
 
 Le kit s'ouvre en anglais : clique sur **Français**, en haut de la fenêtre.
 
@@ -112,6 +112,8 @@ Ensuite, ouvre le kit et glisse le dossier de ton jeu : les deux images sont dé
 **Les petites mises à jour restent petites.** Seules les parties du jeu qui ont changé sont envoyées et téléchargées. Dans notre projet d'essai, changer une ligne de script donnait 13 Ko à télécharger, pour un jeu de 37 Mo.
 
 **« Seulement mes potes » verrouille le jeu avec un code.** Le dépôt reste public, mais les fichiers du jeu sont chiffrés, et tous tes potes utilisent le même code. Un pote peut quand même le donner à quelqu'un. Tu peux le changer : tout le monde aura besoin du nouveau pour la version suivante, mais l'ancien ouvre toujours les anciennes versions.
+
+**Un joueur a perdu l'invitation ?** Clique sur **Inviter**, sous le nom du jeu. Le kit réécrit le message avec le lien et le code actuels, et tu peux le copier en entier ou copier juste le code.
 
 **Tu peux utiliser le dépôt de ton jeu** s'il est public. Ton code et ta page d'accueil restent comme ils sont ; le kit ajoute seulement des releases, nommées `n1`, `n2` et ainsi de suite, plus une nommée `launcher`. Si ton code est privé, crée un dépôt public à part pour les versions.
 

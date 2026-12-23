@@ -191,6 +191,13 @@ impl Projet {
     }
 
     /// Ready-to-paste message for the players.
+    /// Do players still need the previous code, or no code at all, until the next version?
+    pub fn invitation_en_attente(&self, base: &Path) -> bool {
+        let Ok(o) = std::fs::read(self.copie_version(base)) else { return false };
+        let Ok(p) = self.paire() else { return false };
+        Manifeste::ouvrir(&o, p.public_key().as_ref(), &self.jeu).is_ok_and(|m| m.temoin != self.cle().map_or(String::new(), |c| c.temoin()))
+    }
+
     pub fn message(&self) -> String {
         let (n, a) = (self.nom.trim(), github::adresse_lanceur(&self.depot, &self.programme));
         let mut t = dit!("Salut ! Voilà {n}.\n\n1. Télécharge le launcher : {a}\n2. Ouvre-le. Si Windows affiche un avertissement bleu, clique sur « Informations complémentaires », puis « Exécuter quand même ».",
@@ -279,6 +286,27 @@ mod tests {
         assert!(!std::fs::read_to_string(d.join("copie")).unwrap().contains("github_pat_secret"), "the GitHub key stays out of the backup");
         assert!(Projet::restaurer(&d.join("copie")).unwrap().code == p.code);
         assert_eq!(["0.1.9", "1", "", "beta", "2.4"].map(version_suivante), ["0.1.10", "1.0.1", "0.1.0", "0.1.0", "2.4.1"]);
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn invitation_apres_un_nouveau_code() {
+        let d = std::env::temp_dir().join(format!("aul-code-{}", std::process::id()));
+        let mut p = Projet::nouveau();
+        p.garder(&d).unwrap();
+        assert!(!p.invitation_en_attente(&d), "nothing online yet");
+        let publier = |p: &Projet| {
+            let m = Manifeste { format: FORMAT, jeu: p.jeu.clone(), version: "0.1.0".into(), numero: 1, notes: String::new(), temoin: p.cle().map_or(String::new(), |c| c.temoin()), paquets: vec![], fichiers: vec![], lanceur: None };
+            std::fs::write(p.copie_version(&d), m.signer(&p.paire().unwrap())).unwrap();
+        };
+        publier(&p);
+        assert!(!p.invitation_en_attente(&d) && p.message().contains(&p.code));
+        let ancien = std::mem::replace(&mut p.code, nouveau_code());
+        assert!(p.invitation_en_attente(&d) && p.message().contains(&p.code) && !p.message().contains(&ancien));
+        publier(&p);
+        assert!(!p.invitation_en_attente(&d));
+        p.potes = false;
+        assert!(p.invitation_en_attente(&d) && !p.message().contains(&p.code));
         std::fs::remove_dir_all(d).unwrap();
     }
 
