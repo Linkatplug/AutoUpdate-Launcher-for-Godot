@@ -1,11 +1,11 @@
 [package]
 name = "autoupdate-launcher"
-version = "1.0.6"
+version = "1.0.7"
 edition = "2021"
 publish = false
 license = "GPL-3.0-only"
 repository = "https://github.com/Linkatplug/AutoUpdate-Launcher-for-Godot"
-authors = ["LinkAtPlug"]
+authors = ["LNK Labs"]
 
 [lib]
 name = "moteur"

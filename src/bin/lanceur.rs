@@ -60,8 +60,11 @@ fn main() {
     let _ = std::fs::create_dir_all(&base);
     let config: Config = std::fs::read(base.join("launcher.json")).ok().and_then(|o| serde_json::from_slice(&o).ok()).unwrap_or_default();
     choisir_langue(config.francais.unwrap_or(c.fiche.francais));
-    if essai.is_none() && exe.parent() != Some(&base) {
-        match s_installer(&exe, &base, &c, dirs::desktop_dir().as_deref(), dirs::data_dir().map(|d| d.join(r"Microsoft\Windows\Start Menu\Programs")).as_deref()) {
+    // the debug build puts its shortcuts in its own folder, never on the real desktop
+    let bureau = if essai.is_some() { reglage_essai("AUL_BUREAU").map(PathBuf::from) } else { dirs::desktop_dir() };
+    let menu = if essai.is_some() { None } else { dirs::data_dir().map(|d| d.join(r"Microsoft\Windows\Start Menu\Programs")) };
+    if (essai.is_none() || bureau.is_some()) && exe.parent() != Some(&base) {
+        match s_installer(&exe, &base, &c, bureau.as_deref(), menu.as_deref()) {
             Ok(p) => {
                 let _ = std::process::Command::new(p).spawn();
                 return;
@@ -73,6 +76,11 @@ fn main() {
         return boite(&c.fiche.nom, &dit!("Le launcher est déjà ouvert.", "The launcher is already open."));
     };
     let _ = std::fs::remove_file(exe.with_extension("ancien"));
+    if exe.parent() == Some(&base) {
+        let icone = c.icone.clone();
+        // beside the window: a slow Explorer must not delay the opening
+        std::thread::spawn(move || raccourcis(&exe, &icone, [bureau.as_deref(), menu.as_deref()], false));
+    }
     let o = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default().with_title(&c.fiche.nom).with_inner_size(LANCEUR).with_resizable(false).with_maximize_button(false).with_icon(icone_fenetre(&c.icone)),
         centered: true,
@@ -96,20 +104,54 @@ fn base_existante(jeu: &str) -> Option<PathBuf> {
 fn s_installer(exe: &Path, base: &Path, c: &Contenu, bureau: Option<&Path>, menu: Option<&Path>) -> Res<PathBuf> {
     let but = base.join(&c.fiche.programme);
     // an old copy opened again must not replace a newer launcher
-    let garde = Contenu::lire(&but).is_some_and(|i| i.fiche.jeu == c.fiche.jeu && i.fiche.numero > c.fiche.numero);
-    if but.exists() && !garde && sha256_fichier(&but).ok() != sha256_fichier(exe).ok() {
+    let recent = Contenu::lire(&but).filter(|i| i.fiche.jeu == c.fiche.jeu && i.fiche.numero > c.fiche.numero);
+    if but.exists() && recent.is_none() && sha256_fichier(&but).ok() != sha256_fichier(exe).ok() {
         let _ = std::fs::remove_file(but.with_extension("ancien"));
         std::fs::rename(&but, but.with_extension("ancien")).map_err(|e| e.to_string())?;
     }
     if !but.exists() {
         std::fs::copy(exe, &but).map_err(|e| e.to_string())?;
     }
-    for d in [bureau, menu].into_iter().flatten() {
-        if let Ok(l) = mslnk::ShellLink::new(&but) {
-            let _ = l.create_lnk(d.join(but.with_extension("lnk").file_name().unwrap())); // the launcher works without a shortcut too
+    raccourcis(&but, &recent.as_ref().unwrap_or(c).icone, [bureau, menu], true);
+    Ok(but)
+}
+
+/// Shortcuts of the player, with the current icon. Windows keeps showing the old picture when only the program
+/// behind a shortcut changes, so each icon gets its own file, and Windows is told about it.
+/// Outside the installation, a shortcut the player deleted stays deleted, and an icon they picked stays theirs.
+fn raccourcis(but: &Path, icone: &[u8], dossiers: [Option<&Path>; 2], creer: bool) {
+    let ico = but.with_file_name(format!("icon-{}.ico", &sha256(icone)[..12]));
+    if !ico.exists() && !fabrique::fichier_ico(icone).is_some_and(|o| ecrire_dun_coup(&ico, &o).is_ok()) {
+        return;
+    }
+    for d in dossiers.into_iter().flatten() {
+        let lnk = d.join(but.with_extension("lnk").file_name().unwrap());
+        if !creer && !std::fs::read(&lnk).is_ok_and(|o| icone_a_changer(&o, &ico)) {
+            continue;
+        }
+        if let Ok(mut l) = mslnk::ShellLink::new(but) {
+            l.set_icon_location(Some(ico.to_string_lossy().into()));
+            let _ = l.create_lnk(&lnk); // the launcher works without a shortcut too
+            prevenir_windows(&lnk);
         }
     }
-    Ok(but)
+}
+
+/// A shortcut without its own icon, or with one of our older icons.
+fn icone_a_changer(lnk: &[u8], ico: &Path) -> bool {
+    let contient = |t: &str| {
+        let t: Vec<u8> = t.encode_utf16().flat_map(u16::to_le_bytes).collect();
+        lnk.windows(t.len()).any(|f| f == t)
+    };
+    let a_une_icone = lnk.get(20).is_some_and(|o| o & 0x40 != 0); // HasIconLocation
+    !contient(&ico.file_name().unwrap().to_string_lossy()) && (!a_une_icone || contient("\\icon-"))
+}
+
+fn prevenir_windows(p: &Path) {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::UI::Shell::{SHChangeNotify, SHCNE_UPDATEITEM, SHCNF_FLUSHNOWAIT, SHCNF_PATHW};
+    let large: Vec<u16> = p.as_os_str().encode_wide().chain([0]).collect();
+    unsafe { SHChangeNotify(SHCNE_UPDATEITEM as i32, SHCNF_PATHW | SHCNF_FLUSHNOWAIT, large.as_ptr() as *const _, std::ptr::null()) };
 }
 
 /// One launcher at a time. Right after its own update, the old one needs a moment to close.
@@ -441,7 +483,7 @@ impl App {
         let b = couleur(self.bande);
         assombrir(p, r, &[(0.0, b.gamma_multiply(0.97)), (0.55, b.gamma_multiply(0.9)), (1.0, b.gamma_multiply(0.35))]);
         p.text(pos2(46.0, 78.0), Align2::LEFT_CENTER, titre, police(46.0, "titre"), CLAIR);
-        p.text(pos2(918.0, 616.0), Align2::RIGHT_CENTER, SIGNATURE, police(13.0, "texte"), CLAIR.gamma_multiply(0.72));
+        p.text(pos2(918.0, 616.0), Align2::RIGHT_CENTER, SIGNATURE_LANCEUR, police(13.0, "texte"), CLAIR.gamma_multiply(0.72));
     }
 
     fn teintes(&self) -> Teintes {
@@ -685,6 +727,39 @@ mod tests {
         assert_eq!(Contenu::lire(&but).unwrap().fiche.numero, 2);
         s_installer(&p1, &base, &c1, None, None).unwrap();
         assert_eq!(Contenu::lire(&but).unwrap().fiche.numero, 2, "an old download never replaces a newer launcher");
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn a_new_icon_reaches_the_shortcut() {
+        let d = std::env::temp_dir().join(format!("aul-icon-{}", std::process::id()));
+        let (but, bureau) = (d.join("Été.exe"), d.join("desktop"));
+        std::fs::create_dir_all(&bureau).unwrap();
+        std::fs::write(&but, b"x").unwrap();
+        let lnk = bureau.join("Été.lnk");
+        let [un, deux] = [&include_bytes!("../../marque/jeu.png")[..], include_bytes!("../../marque/logo.png")].map(|o| fabrique::preparer_icone(o).unwrap());
+        let passer = |i: &[u8]| raccourcis(&but, i, [Some(&bureau), None], false);
+        let lire = || std::fs::read(&lnk).unwrap();
+        passer(&un);
+        assert!(!lnk.exists(), "a deleted shortcut does not come back");
+        // shortcut made by the launchers up to 1.0.6
+        mslnk::ShellLink::new(&but).unwrap().create_lnk(&lnk).unwrap();
+        let vieux = lire();
+        passer(&un);
+        let premier = lire();
+        assert!(vieux != premier);
+        passer(&deux);
+        let second = lire();
+        assert!(second != premier && second.len() == premier.len());
+        let quand = std::fs::metadata(&lnk).unwrap().modified().unwrap();
+        passer(&deux);
+        assert_eq!(std::fs::metadata(&lnk).unwrap().modified().unwrap(), quand, "nothing to do, nothing written");
+        let mut l = mslnk::ShellLink::new(&but).unwrap();
+        l.set_icon_location(Some(r"C:\Pictures\mine.ico".into()));
+        l.create_lnk(&lnk).unwrap();
+        let choisi = lire();
+        passer(&un);
+        assert!(lire() == choisi, "an icon picked by the player stays");
         std::fs::remove_dir_all(d).unwrap();
     }
 

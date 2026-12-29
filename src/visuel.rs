@@ -224,7 +224,7 @@ pub fn peindre(p: &egui::Painter, r: Rect, fond: &egui::TextureHandle, a: &Affic
     p.rect_filled(b, 10.0 * k, if a.survol && a.actif { c.lerp_to_gamma(Color32::WHITE, 0.22) } else { c });
     let encre = if a.actif { encre_sur(a.couleur) } else { CLAIR.gamma_multiply(0.7) };
     ajuste(p, b.center(), &a.bouton, 28.0 * k, "titre", b.width() - 30.0 * k, encre);
-    p.text(q(918.0, 624.0), Align2::RIGHT_CENTER, SIGNATURE, police(13.0 * k, "texte"), CLAIR.gamma_multiply(0.72));
+    p.text(q(918.0, 624.0), Align2::RIGHT_CENTER, SIGNATURE_LANCEUR, police(13.0 * k, "texte"), CLAIR.gamma_multiply(0.72));
 }
 
 /// Centred text, made smaller when it is too wide.

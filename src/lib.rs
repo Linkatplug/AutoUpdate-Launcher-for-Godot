@@ -17,7 +17,9 @@ use serde::{Deserialize, Serialize};
 use std::io::{Read, Write};
 
 pub const PRODUIT: &str = "AutoUpdate Launcher for Godot";
-pub const SIGNATURE: &str = "By LinkAtPlug";
+pub const STUDIO: &str = "LNK Labs";
+pub const SIGNATURE: &str = "By LNK Labs ©";
+pub const SIGNATURE_LANCEUR: &str = "Launcher By LNK Labs ©";
 pub const FORMAT: u32 = 1;
 /// Manifest and signature in one file: half a publication is never read.
 pub const FICHIER_VERSION: &str = "version.json";

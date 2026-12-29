@@ -11,7 +11,7 @@ Fabrique un launcher pour ton jeu Godot, envoie-le une seule fois à tes potes, 
 
 Tu obtiens un seul `.exe`, avec le nom, l'icône et l'image de ton jeu. Il installe le jeu, le garde à jour et répare les fichiers abîmés. Pas de serveur à faire tourner, rien à coder.
 
-**[Télécharger la version 1.0.6](https://github.com/Linkatplug/AutoUpdate-Launcher-for-Godot/releases/download/v1.0.6/AutoUpdate-Launcher-for-Godot-1.0.6.exe)** (un seul fichier, rien à installer)
+**[Télécharger la version 1.0.7](https://github.com/Linkatplug/AutoUpdate-Launcher-for-Godot/releases/download/v1.0.7/AutoUpdate-Launcher-for-Godot-1.0.7.exe)** (un seul fichier, rien à installer)
 
 Le kit s'ouvre en anglais : clique sur **Français**, en haut de la fenêtre.
 
@@ -62,6 +62,7 @@ Garde bien ces noms de fichiers en anglais, c'est eux que le kit cherche.
 
 - PNG, JPG et WebP fonctionnent. Les autres tailles aussi, le kit les adapte.
 - Pas de `launcher/icon.png` ? Le kit prend l'icône réglée dans ton projet Godot.
+- Tu changes l'icône plus tard ? Publie une version : le launcher et le raccourci sur le bureau de tes joueurs suivent.
 - Pas de `launcher/background.png` ? Tu peux choisir une image dans le kit, ou garder le fond simple qu'il fabrique à partir de ton icône.
 - Si ton image montre déjà le titre du jeu, décoche **Écrire le nom sur l'image** dans le kit.
 - Pour changer de look plus tard, remplace les fichiers et rouvre le kit. Le nouveau look part avec ta prochaine version.
@@ -157,4 +158,4 @@ Installe [Rust](https://rustup.rs), puis lance `build.cmd`. Le résultat est `di
 
 [GPL-3.0](LICENSE). Le launcher est un programme séparé qui démarre ton jeu ; il n'est pas intégré dedans. Les polices, Bricolage Grotesque et Atkinson Hyperlegible Next, sont sous licence SIL Open Font (voir `polices/`).
 
-Par LinkAtPlug. Sans lien avec Godot Engine ni GitHub.
+Launcher By LNK Labs ©. Sans lien avec Godot Engine ni GitHub.

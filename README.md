@@ -11,7 +11,7 @@ Make a launcher for your Godot game, send it to your friends once, and publish e
 
 You get a single `.exe` with your game's name, icon and picture. It installs the game, keeps it up to date and repairs damaged files. No server to run, nothing to code.
 
-**[Download version 1.0.6](https://github.com/Linkatplug/AutoUpdate-Launcher-for-Godot/releases/download/v1.0.6/AutoUpdate-Launcher-for-Godot-1.0.6.exe)** (one file, nothing to install)
+**[Download version 1.0.7](https://github.com/Linkatplug/AutoUpdate-Launcher-for-Godot/releases/download/v1.0.7/AutoUpdate-Launcher-for-Godot-1.0.7.exe)** (one file, nothing to install)
 
 ![The kit, ready to publish an update](docs/publish.png)
 
@@ -58,6 +58,7 @@ my-game/
 
 - PNG, JPG and WebP all work. Other sizes work too; the kit resizes them.
 - No `launcher/icon.png`? The kit uses the icon set in your Godot project.
+- Changed the icon later? Publish a version: your players' launcher and desktop shortcut follow.
 - No `launcher/background.png`? You can pick a picture in the kit, or keep the plain background it makes from your icon.
 - If your picture already shows the game's title, untick **Write the name on the picture** in the kit.
 - To change the look later, replace the files and reopen the kit. The new look goes out with your next version.
@@ -152,4 +153,4 @@ Install [Rust](https://rustup.rs), then run `build.cmd`. The result is `dist\Aut
 
 [GPL-3.0](LICENSE). The launcher is a separate program that starts your game; it is not built into it. The fonts, Bricolage Grotesque and Atkinson Hyperlegible Next, are under the SIL Open Font License (see `polices/`).
 
-By LinkAtPlug. Not affiliated with the Godot Engine or GitHub.
+Launcher By LNK Labs ©. Not affiliated with the Godot Engine or GitHub.

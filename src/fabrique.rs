@@ -4,6 +4,8 @@ use crate::*;
 use std::io::{Seek, SeekFrom};
 use std::path::Path;
 
+const TAILLES: [u32; 6] = [256, 64, 48, 32, 24, 16];
+// never change it: the launchers and kits already out there look for these sixteen bytes
 const MARQUE: &[u8; 16] = b"AULfG-LinkAtPlug";
 
 /// What a launcher knows about its game. No GitHub key and no invitation code in here.
@@ -77,7 +79,7 @@ impl Contenu {
 
 /// Builds the launcher in memory. Same input, same bytes: an unchanged launcher is never sent again.
 pub fn fabriquer(vide: &[u8], c: &Contenu, travail: &Path) -> Res<Vec<u8>> {
-    let mut o = habiller(vide, &c.icone, &[("ProductName", &c.fiche.nom), ("FileDescription", &c.fiche.nom), ("CompanyName", "LinkAtPlug"), ("InternalName", &c.fiche.programme)], [1, 0, c.fiche.numero.min(65535) as u16, 0], travail)?;
+    let mut o = habiller(vide, &c.icone, &[("ProductName", &c.fiche.nom), ("FileDescription", &c.fiche.nom), ("CompanyName", STUDIO), ("InternalName", &c.fiche.programme)], [1, 0, c.fiche.numero.min(65535) as u16, 0], travail)?;
     ajouter_suite(&mut o, &[&serde_json::to_vec(&c.fiche).unwrap(), &c.fond, &c.icone]);
     Ok(o)
 }
@@ -89,10 +91,9 @@ pub fn habiller(exe: &[u8], icone: &[u8], textes: &[(&str, &str)], version: [u16
     let p = travail.join(format!("fabrique-{}.exe", hexa(&hasard::<6>())));
     std::fs::write(&p, exe).map_err(dire("fabrique"))?;
     let i = image::load_from_memory(icone).map_err(|_| dit!("Cette icône est illisible.", "This icon cannot be read."))?;
-    let tailles = [256u32, 64, 48, 32, 24, 16];
-    let images: Vec<Vec<u8>> = tailles.iter().map(|t| image_icone(&i, *t)).collect();
-    let mut groupe = [0u16, 1, tailles.len() as u16].iter().flat_map(|n| n.to_le_bytes()).collect::<Vec<u8>>();
-    for (n, (t, o)) in tailles.iter().zip(&images).enumerate() {
+    let images: Vec<Vec<u8>> = TAILLES.iter().map(|t| image_icone(&i, *t)).collect();
+    let mut groupe = [0u16, 1, TAILLES.len() as u16].iter().flat_map(|n| n.to_le_bytes()).collect::<Vec<u8>>();
+    for (n, (t, o)) in TAILLES.iter().zip(&images).enumerate() {
         groupe.extend([*t as u8, *t as u8, 0, 0, 1, 0, 32, 0]);
         groupe.extend((o.len() as u32).to_le_bytes());
         groupe.extend((n as u16 + 1).to_le_bytes());
@@ -122,6 +123,22 @@ pub fn habiller(exe: &[u8], icone: &[u8], textes: &[(&str, &str)], version: [u16
         return Err(dit!("Windows a empêché de fabriquer le launcher. Un antivirus le bloque peut-être.", "Windows prevented building the launcher. An antivirus may be blocking it."));
     }
     r.map_err(dire("fabrique"))
+}
+
+/// The same pictures as a .ico file, for the shortcuts.
+pub fn fichier_ico(icone: &[u8]) -> Option<Vec<u8>> {
+    let i = image::load_from_memory(icone).ok()?;
+    let images = TAILLES.map(|t| image_icone(&i, t));
+    let mut o: Vec<u8> = [0u16, 1, TAILLES.len() as u16].iter().flat_map(|n| n.to_le_bytes()).collect();
+    let mut place = 6 + 16 * TAILLES.len();
+    for (t, i) in TAILLES.iter().zip(&images) {
+        o.extend([*t as u8, *t as u8, 0, 0, 1, 0, 32, 0]);
+        o.extend((i.len() as u32).to_le_bytes());
+        o.extend((place as u32).to_le_bytes());
+        place += i.len();
+    }
+    o.extend(images.concat());
+    Some(o)
 }
 
 /// 256 px as PNG, smaller ones as plain bitmaps: what Explorer reads everywhere.
