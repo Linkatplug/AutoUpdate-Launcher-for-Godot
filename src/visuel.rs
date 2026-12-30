@@ -297,6 +297,19 @@ pub fn ouvrir_adresse(a: &str) {
     }
 }
 
+/// Opens a folder in the file explorer.
+pub fn ouvrir_dossier(p: &std::path::Path) {
+    // the final "\\" keeps Windows from taking the name for that of a program
+    let a = format!("{}\\", p.display());
+    #[cfg(debug_assertions)]
+    if let Some(d) = std::env::var_os("AUL_ESSAI") {
+        // tests: nothing opens on the screen of the person at the PC
+        let _ = std::fs::write(std::path::PathBuf::from(d).join("opened.txt"), a);
+        return;
+    }
+    ouvrir_adresse(&a);
+}
+
 /// Opens the folder with the file selected.
 pub fn montrer_fichier(p: &std::path::Path) {
     use std::os::windows::process::CommandExt;

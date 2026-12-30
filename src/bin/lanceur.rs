@@ -539,10 +539,10 @@ impl App {
         let libre = self.travail.is_none() && !self.jeu;
         let ici = self.active.is_some();
         let b = |ui: &mut Ui, i: usize, nom: &str, d: &str, actif: bool| {
-            let y = 140.0 + i as f32 * 78.0;
+            let y = 134.0 + i as f32 * 66.0;
             let g = ui.painter().layout(d.to_string(), police(17.0, "texte"), CLAIR, 420.0);
-            ui.painter().galley(pos2(306.0, y + 27.0 - g.size().y / 2.0), g, CLAIR);
-            bouton(ui, Rect::from_min_size(pos2(48.0, y), vec2(236.0, 54.0)), nom, 18.0, Genre::Contour, actif, &t)
+            ui.painter().galley(pos2(306.0, y + 25.0 - g.size().y / 2.0), g, CLAIR);
+            bouton(ui, Rect::from_min_size(pos2(48.0, y), vec2(236.0, 50.0)), nom, 18.0, Genre::Contour, actif, &t)
         };
         if b(ui, 0, &dit!("Réparer", "Repair"), &dit!("Vérifie les fichiers et remplace ceux qui sont abîmés.", "Checks the files and replaces damaged ones."), ici && libre) {
             self.vue = Vue::Accueil;
@@ -557,22 +557,32 @@ impl App {
             self.relire();
             self.vue = Vue::Accueil;
         }
-        if b(ui, 2, &dit!("Changer de dossier", "Change folder"), &sans_nom(&self.depot.racine), libre) {
+        let ou = if ici { dit!("Montre les fichiers du jeu sur ce PC.", "Shows the game files on this PC.") } else { dit!("Le jeu n'est pas encore installé.", "The game is not installed yet.") };
+        if b(ui, 2, &dit!("Ouvrir le dossier", "Open folder"), &ou, ici) {
+            // the folder of the version in use, where the game program is
+            if let Some(d) = self.depot.programme().as_deref().and_then(Path::parent) {
+                ouvrir_dossier(d);
+            } else {
+                self.message = Some((dit!("Un fichier du jeu manque. Lance la réparation dans Outils.", "A game file is missing. Run the repair in Tools."), true));
+                self.vue = Vue::Accueil;
+            }
+        }
+        if b(ui, 3, &dit!("Changer de dossier", "Change folder"), &sans_nom(&self.depot.racine), libre) {
             self.fil(|| Msg::Dossier(rfd::FileDialog::new().set_title(dit!("Où mettre le jeu ?", "Where should the game go?")).pick_folder()));
             self.vue = Vue::Accueil;
         }
-        if b(ui, 3, &dit!("Copier le diagnostic", "Copy diagnostics"), &dit!("Rien n'est envoyé. Colle le rapport où tu veux.", "Nothing is sent. Paste the report wherever you like."), true) {
+        if b(ui, 4, &dit!("Copier le diagnostic", "Copy diagnostics"), &dit!("Rien n'est envoyé. Colle le rapport où tu veux.", "Nothing is sent. Paste the report wherever you like."), true) {
             ui.ctx().copy_text(self.diagnostic());
             self.message = Some((dit!("Diagnostic copié.", "Diagnostics copied."), false));
             self.vue = Vue::Accueil;
         }
         // each language is named in its own words
-        if b(ui, 4, if anglais() { "Français" } else { "English" }, if anglais() { "Passer le launcher en français." } else { "Switch the launcher to English." }, true) {
+        if b(ui, 5, if anglais() { "Français" } else { "English" }, if anglais() { "Passer le launcher en français." } else { "Switch the launcher to English." }, true) {
             choisir_langue(anglais());
             self.config.francais = Some(!anglais());
             self.garder();
         }
-        if bouton(ui, Rect::from_min_size(pos2(48.0, 540.0), vec2(140.0, 52.0)), &dit!("Retour", "Back"), 18.0, Genre::Plein, true, &t) || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+        if bouton(ui, Rect::from_min_size(pos2(48.0, 548.0), vec2(140.0, 52.0)), &dit!("Retour", "Back"), 18.0, Genre::Plein, true, &t) || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
             self.vue = Vue::Accueil;
         }
     }

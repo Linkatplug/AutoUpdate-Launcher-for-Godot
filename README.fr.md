@@ -11,7 +11,7 @@ Fabrique un launcher pour ton jeu Godot, envoie-le une seule fois à tes potes, 
 
 Tu obtiens un seul `.exe`, avec le nom, l'icône et l'image de ton jeu. Il installe le jeu, le garde à jour et répare les fichiers abîmés. Pas de serveur à faire tourner, rien à coder.
 
-**[Télécharger la version 1.0.9](https://github.com/Linkatplug/AutoUpdate-Launcher-for-Godot/releases/download/v1.0.9/AutoUpdate-Launcher-for-Godot-1.0.9.exe)** (un seul fichier, rien à installer)
+**[Télécharger la version 1.0.10](https://github.com/Linkatplug/AutoUpdate-Launcher-for-Godot/releases/download/v1.0.10/AutoUpdate-Launcher-for-Godot-1.0.10.exe)** (un seul fichier, rien à installer)
 
 Le kit s'ouvre en anglais : clique sur **Français**, en haut de la fenêtre.
 
@@ -36,6 +36,8 @@ Le kit s'ouvre en anglais : clique sur **Français**, en haut de la fenêtre.
 Ensuite, écris une phrase sur les nouveautés et clique sur **Publier**. Le kit peut aussi publier dès que tu exportes depuis Godot. Le kit s'ouvre sur la liste de tes jeux : choisis celui que tu veux.
 
 ![Le launcher que voient tes joueurs](docs/launcher.fr.png)
+
+Dans le launcher, **Outils** permet de réparer le jeu, de revenir à la version précédente, d'ouvrir le dossier du jeu ou de le déplacer.
 
 Le launcher prend la langue du kit au moment où tu publies. Chaque joueur peut en changer dans **Outils**.
 
