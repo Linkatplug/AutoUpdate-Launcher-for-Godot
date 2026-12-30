@@ -68,6 +68,9 @@ pub struct Manifeste {
     /// Grows with every publication, even when going back to an older version.
     pub numero: u64,
     pub notes: String,
+    /// When it was published, in seconds; 0 for the kits before 1.0.8.
+    #[serde(default)]
+    pub date: u64,
     /// Proof that the invitation code is right; empty when the game is open to everyone.
     pub temoin: String,
     /// Blocks already online stay in the publication that brought them.
@@ -233,6 +236,38 @@ pub fn simplifier(t: &str) -> String {
 
 pub fn maintenant() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs())
+}
+
+/// Version and publication date on the clock of this PC: "0.1.8 du 30/12/2026 à 08h01".
+/// Only the version when the date is unknown.
+pub fn version_datee(version: &str, date: u64) -> String {
+    let Some(d) = heure_locale(date).filter(|_| date > 0) else { return version.into() };
+    if anglais() {
+        let mois = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][(d.wMonth as usize).clamp(1, 12) - 1];
+        format!("{version} ({} {mois} {}, {:02}:{:02})", d.wDay, d.wYear, d.wHour, d.wMinute)
+    } else {
+        format!("{version} du {:02}/{:02}/{} à {:02}h{:02}", d.wDay, d.wMonth, d.wYear, d.wHour, d.wMinute)
+    }
+}
+
+fn heure_locale(t: u64) -> Option<windows_sys::Win32::Foundation::SYSTEMTIME> {
+    use windows_sys::Win32::{Foundation::FILETIME, System::Time::*};
+    let f = t.checked_add(11_644_473_600)?.checked_mul(10_000_000)?; // Windows counts from 1601
+    let f = FILETIME { dwLowDateTime: f as u32, dwHighDateTime: (f >> 32) as u32 };
+    unsafe {
+        let (mut utc, mut ici) = (std::mem::zeroed(), std::mem::zeroed());
+        (FileTimeToSystemTime(&f, &mut utc) != 0 && SystemTimeToTzSpecificLocalTime(std::ptr::null(), &utc, &mut ici) != 0).then_some(ici)
+    }
+}
+
+/// The line that announces an update, in the launcher and in the kit's preview.
+pub fn version_dispo(version: &str, date: u64) -> String {
+    let v = version_datee(version, date);
+    // "0.1.8 du …" becomes "0.1.8 dispo du …"
+    match v.strip_prefix(version) {
+        Some(d) if !d.is_empty() => dit!("Version {version} dispo{d}", "Version {version} available{d}"),
+        _ => dit!("Version {version} disponible", "Version {version} available"),
+    }
 }
 
 impl Manifeste {
@@ -401,4 +436,23 @@ pub fn decouper(o: &[u8]) -> Vec<&[u8]> {
         debut = i;
     }
     l
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn date_of_a_version() {
+        // noon in the middle of a month: same month and year in every time zone
+        let t = version_datee("0.1.8", 1_797_422_400);
+        assert!(t.starts_with("0.1.8 (") && t.contains(" Dec 2026, "), "{t}");
+        assert!(version_dispo("0.1.8", 1_797_422_400).starts_with("Version 0.1.8 available ("));
+        assert_eq!(version_datee("0.1.8", 0), "0.1.8");
+        assert_eq!(version_dispo("0.1.8", 0), "Version 0.1.8 available");
+        assert_eq!(version_datee("0.1.8", u64::MAX), "0.1.8");
+        // published by a kit before 1.0.8
+        let m: Manifeste = serde_json::from_str(r#"{"format":1,"jeu":"a","version":"0.1.5","numero":5,"notes":"","temoin":"","paquets":[],"fichiers":[],"lanceur":null}"#).unwrap();
+        assert_eq!(m.date, 0);
+    }
 }

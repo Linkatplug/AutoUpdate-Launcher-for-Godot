@@ -1,6 +1,6 @@
 [package]
 name = "autoupdate-launcher"
-version = "1.0.7"
+version = "1.0.8"
 edition = "2021"
 publish = false
 license = "GPL-3.0-only"
@@ -39,7 +39,7 @@ mslnk = "0.1"
 rfd = { version = "0.15", default-features = false }
 eframe = { version = "0.38", default-features = false, features = ["glow", "default_fonts", "clipboard"] }
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
-windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem", "Win32_Foundation", "Win32_Globalization", "Win32_System_LibraryLoader", "Win32_Security_Cryptography", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Threading", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem", "Win32_Foundation", "Win32_Globalization", "Win32_System_LibraryLoader", "Win32_Security_Cryptography", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Threading", "Win32_System_Time", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 
 [profile.release]
 opt-level = "s"

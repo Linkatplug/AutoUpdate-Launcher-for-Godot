@@ -876,7 +876,7 @@ fn apercu_de(ui: &Ui, jeu: &Projet, fond: &egui::TextureHandle, bande: [u8; 3], 
     peindre(ui.painter(), r, fond, &Affiche {
         nom: jeu.nom.trim(), titre_visible: jeu.titre_visible, couleur: jeu.couleur, bande,
         surtitre: if maj { dit!("Nouveautés {version}", "What's new in {version}") } else { format!("Version {version}") },
-        notes: notes.into(), ligne: if maj { dit!("Version {version} disponible", "Version {version} available") } else { dit!("Prêt à installer", "Ready to install") },
+        notes: notes.into(), ligne: if maj { version_dispo(version, maintenant()) } else { dit!("Prêt à installer", "Ready to install") },
         detail: String::new(), alerte: false, bouton: if maj { dit!("METTRE À JOUR", "UPDATE") } else { dit!("INSTALLER", "INSTALL") }, actif: true, survol: false, progression: None,
     });
 }

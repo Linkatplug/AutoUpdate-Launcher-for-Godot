@@ -179,7 +179,7 @@ pub fn publier(mut p: Projet, version: &str, notes: &str, source: Source, vide: 
     }
 
     // 4. blocks
-    let mut m = Manifeste { format: FORMAT, jeu: p.jeu.clone(), version: version.into(), numero, notes: notes.trim().into(), temoin, paquets: vec![], fichiers: vec![], lanceur: None };
+    let mut m = Manifeste { format: FORMAT, jeu: p.jeu.clone(), version: version.into(), numero, notes: notes.trim().into(), date: 0, temoin, paquets: vec![], fichiers: vec![], lanceur: None };
     let total: u64 = fichiers.iter().map(|(_, c)| std::fs::metadata(c).map_or(0, |m| m.len())).sum::<u64>() + lanceur.len() as u64;
     suivi.phase(PREPARER, total);
     match (&source, ancien) {
@@ -203,6 +203,7 @@ pub fn publier(mut p: Projet, version: &str, notes: &str, source: Source, vide: 
     }
     colis.alleger(&mut m);
     m.controler(&p.jeu)?;
+    m.date = maintenant();
     let signe = m.signer(&p.paire()?);
 
     // 5. upload, invisible until the end

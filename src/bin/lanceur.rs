@@ -383,7 +383,7 @@ impl App {
         let aucun = || dit!("aucune", "none");
         dit!("{}, launcher {}\nVersion installée : {}\nVersion en ligne : {}\nGitHub : {}\nDossier : {}\nPlace libre : {} Mo\nDernier message : {}",
             "{}, launcher {}\nInstalled version: {}\nOnline version: {}\nGitHub: {}\nFolder: {}\nFree space: {} MB\nLast message: {}",
-            self.fiche.nom, self.fiche.numero, self.active.as_ref().map_or(aucun(), |m| m.version.clone()), self.distante.as_ref().map_or(aucun(), |m| m.0.version.clone()),
+            self.fiche.nom, self.fiche.numero, self.active.as_ref().map_or(aucun(), |m| version_datee(&m.version, m.date)), self.distante.as_ref().map_or(aucun(), |m| version_datee(&m.0.version, m.0.date)),
             self.hors_ligne.as_deref().unwrap_or("OK"), sans_nom(&self.depot.racine), place_libre(&self.base).unwrap_or(0) >> 20, self.message.as_ref().map_or(aucun(), |m| m.0.clone()))
     }
 
@@ -420,10 +420,10 @@ impl App {
                 (a.ligne, a.detail, a.alerte) = (dit!("Le jeu ne peut pas être téléchargé", "The game cannot be downloaded"), majuscule(e), true);
             }
         } else if let Some(m) = &maj {
-            a.ligne = if ici.is_some() { dit!("Version {} disponible", "Version {} available", m.version) } else { dit!("Prêt à installer", "Ready to install") };
-            a.detail = if let Some(i) = &ici { dit!("Tu as la {}.", "You have {}.", i.version) } else { dit!("{} à télécharger", "{} to download", mo(m.poids())) };
+            a.ligne = if ici.is_some() { version_dispo(&m.version, m.date) } else { dit!("Prêt à installer", "Ready to install") };
+            a.detail = if let Some(i) = &ici { dit!("Tu as la {}", "You have {}", version_datee(&i.version, i.date)) } else { dit!("Version {}, {} à télécharger", "Version {}, {} to download", version_datee(&m.version, m.date), mo(m.poids())) };
         } else if let Some(i) = &ici {
-            a.ligne = dit!("Version {}", "Version {}", i.version);
+            a.ligne = format!("Version {}", version_datee(&i.version, i.date));
             a.detail = if self.cherche { dit!("Recherche d'une mise à jour", "Looking for an update") } else { dit!("À jour", "Up to date") };
         } else {
             a.ligne = dit!("Recherche du jeu", "Looking for the game");

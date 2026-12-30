@@ -1,12 +1,11 @@
-**Download `AutoUpdate-Launcher-for-Godot-1.0.7.exe` and open it.** There is nothing to install. Your games, settings and GitHub key are kept if you already use the kit.
+**Download `AutoUpdate-Launcher-for-Godot-1.0.8.exe` and open it.** There is nothing to install. Your games, settings and GitHub key are kept if you already use the kit.
 
-**Fixed**
-- When you change your game's icon, the shortcut on your players' desktop now changes too. Publish a version with this kit, and it is fixed the next time they open the launcher.
+**New**
+- The launcher shows when each version was published, with the time on the player's clock: the new one, and the one already installed.
 
-**Changed**
-- The launcher and the kit are now signed "By LNK Labs ©".
+Publish a version with this kit to bring the date to your players. Versions published with an older kit have no date.
 
-If you already have 1.0.5 or 1.0.6, click the orange button at the top of the kit. From an older version, download this one by hand.
+If you already have 1.0.5 or newer, click the orange button at the top of the kit. From an older version, download this one by hand.
 
 You need Windows 10 or 11 (64-bit), a Godot 4 project with the Windows export templates installed, and a free GitHub account.
 

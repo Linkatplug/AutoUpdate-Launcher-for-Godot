@@ -296,7 +296,7 @@ mod tests {
         p.garder(&d).unwrap();
         assert!(!p.invitation_en_attente(&d), "nothing online yet");
         let publier = |p: &Projet| {
-            let m = Manifeste { format: FORMAT, jeu: p.jeu.clone(), version: "0.1.0".into(), numero: 1, notes: String::new(), temoin: p.cle().map_or(String::new(), |c| c.temoin()), paquets: vec![], fichiers: vec![], lanceur: None };
+            let m = Manifeste { format: FORMAT, jeu: p.jeu.clone(), version: "0.1.0".into(), numero: 1, notes: String::new(), date: 0, temoin: p.cle().map_or(String::new(), |c| c.temoin()), paquets: vec![], fichiers: vec![], lanceur: None };
             std::fs::write(p.copie_version(&d), m.signer(&p.paire().unwrap())).unwrap();
         };
         publier(&p);
