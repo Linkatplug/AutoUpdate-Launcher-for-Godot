@@ -11,7 +11,7 @@ Fabrique un launcher pour ton jeu Godot, envoie-le une seule fois à tes potes, 
 
 Tu obtiens un seul `.exe`, avec le nom, l'icône et l'image de ton jeu. Il installe le jeu, le garde à jour et répare les fichiers abîmés. Pas de serveur à faire tourner, rien à coder.
 
-**[Télécharger la version 1.0.8](https://github.com/Linkatplug/AutoUpdate-Launcher-for-Godot/releases/download/v1.0.8/AutoUpdate-Launcher-for-Godot-1.0.8.exe)** (un seul fichier, rien à installer)
+**[Télécharger la version 1.0.9](https://github.com/Linkatplug/AutoUpdate-Launcher-for-Godot/releases/download/v1.0.9/AutoUpdate-Launcher-for-Godot-1.0.9.exe)** (un seul fichier, rien à installer)
 
 Le kit s'ouvre en anglais : clique sur **Français**, en haut de la fenêtre.
 
@@ -159,3 +159,5 @@ Installe [Rust](https://rustup.rs), puis lance `build.cmd`. Le résultat est `di
 [GPL-3.0](LICENSE). Le launcher est un programme séparé qui démarre ton jeu ; il n'est pas intégré dedans. Les polices, Bricolage Grotesque et Atkinson Hyperlegible Next, sont sous licence SIL Open Font (voir `polices/`).
 
 Launcher By LNK Labs ©. Sans lien avec Godot Engine ni GitHub.
+
+L'icône du kit reprend le [logo de Godot](https://godotengine.org/press/), d'Andrea Calabró, modifié, sous licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

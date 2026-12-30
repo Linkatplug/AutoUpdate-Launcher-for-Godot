@@ -79,19 +79,20 @@ impl Contenu {
 
 /// Builds the launcher in memory. Same input, same bytes: an unchanged launcher is never sent again.
 pub fn fabriquer(vide: &[u8], c: &Contenu, travail: &Path) -> Res<Vec<u8>> {
-    let mut o = habiller(vide, &c.icone, &[("ProductName", &c.fiche.nom), ("FileDescription", &c.fiche.nom), ("CompanyName", STUDIO), ("InternalName", &c.fiche.programme)], [1, 0, c.fiche.numero.min(65535) as u16, 0], travail)?;
+    let mut o = habiller(vide, &c.icone, None, &[("ProductName", &c.fiche.nom), ("FileDescription", &c.fiche.nom), ("CompanyName", STUDIO), ("InternalName", &c.fiche.programme)], [1, 0, c.fiche.numero.min(65535) as u16, 0], travail)?;
     ajouter_suite(&mut o, &[&serde_json::to_vec(&c.fiche).unwrap(), &c.fond, &c.icone]);
     Ok(o)
 }
 
-/// Puts an icon and the "Details" tab texts into a program.
-pub fn habiller(exe: &[u8], icone: &[u8], textes: &[(&str, &str)], version: [u16; 4], travail: &Path) -> Res<Vec<u8>> {
+/// Puts an icon and the "Details" tab texts into a program. `petite`: simpler drawing for the sizes up to 32 px.
+pub fn habiller(exe: &[u8], icone: &[u8], petite: Option<&[u8]>, textes: &[(&str, &str)], version: [u16; 4], travail: &Path) -> Res<Vec<u8>> {
     use windows_sys::Win32::System::LibraryLoader::*;
     std::fs::create_dir_all(travail).map_err(|e| e.to_string())?;
     let p = travail.join(format!("fabrique-{}.exe", hexa(&hasard::<6>())));
     std::fs::write(&p, exe).map_err(dire("fabrique"))?;
-    let i = image::load_from_memory(icone).map_err(|_| dit!("Cette icône est illisible.", "This icon cannot be read."))?;
-    let images: Vec<Vec<u8>> = TAILLES.iter().map(|t| image_icone(&i, *t)).collect();
+    let lire = |o: &[u8]| image::load_from_memory(o).map_err(|_| dit!("Cette icône est illisible.", "This icon cannot be read."));
+    let (i, petite) = (lire(icone)?, petite.map(lire).transpose()?);
+    let images: Vec<Vec<u8>> = TAILLES.iter().map(|t| image_icone(petite.as_ref().filter(|_| *t <= 32).unwrap_or(&i), *t)).collect();
     let mut groupe = [0u16, 1, TAILLES.len() as u16].iter().flat_map(|n| n.to_le_bytes()).collect::<Vec<u8>>();
     for (n, (t, o)) in TAILLES.iter().zip(&images).enumerate() {
         groupe.extend([*t as u8, *t as u8, 0, 0, 1, 0, 32, 0]);

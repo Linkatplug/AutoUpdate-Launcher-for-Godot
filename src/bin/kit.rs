@@ -23,6 +23,8 @@ const BORD: Color32 = Color32::from_rgb(0x90, 0xa5, 0x9d);
 const CARTE: Color32 = Color32::from_rgb(0xb4, 0xc4, 0xbd);
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 const LOGO: &[u8] = include_bytes!("../../marque/logo.png");
+/// Drawn simpler: the title bar and the smallest Windows icons.
+const LOGO_PETIT: &[u8] = include_bytes!("../../marque/logo-petit.png");
 const JEU: &[u8] = include_bytes!("../../marque/jeu.png");
 const ICONES: &[u8] = include_bytes!("../../marque/icones.png");
 
@@ -216,7 +218,7 @@ impl Kit {
         let t = |n: &str, o: &[u8]| texture(&ctx, n, o).expect("picture");
         let projets = Projet::tous(&base);
         let mut s = Self {
-            fond: t("fond", JEU), icone: t("icone", JEU), logo: t("logo", LOGO), dessins: t("icones", ICONES), base, projets, p: Projet::nouveau(), avant: String::new(), vitrines: vec![], montre: String::new(), defile: 0.0, origine: Vue::Accueil, vue: Vue::Jeu, analyse: None, details: None, outils: Default::default(), cherche: false,
+            fond: t("fond", JEU), icone: t("icone", JEU), logo: t("logo", LOGO_PETIT), dessins: t("icones", ICONES), base, projets, p: Projet::nouveau(), avant: String::new(), vitrines: vec![], montre: String::new(), defile: 0.0, origine: Vue::Accueil, vue: Vue::Jeu, analyse: None, details: None, outils: Default::default(), cherche: false,
             occupe: false, erreur: None, info: None, aide: false, couleurs: vec![], bande: [20, 22, 32], depot: String::new(), depot_jeu: None, avec_jeu: None, cle_bonne: false, version: String::new(), notes: String::new(), envoi: None,
             essai_auto: (Instant::now(), None), attend_export: false, sur: None, remettre: None, copie: None, en_attente: false, maj: Default::default(), tx, rx, ctx,
             #[cfg(debug_assertions)]
